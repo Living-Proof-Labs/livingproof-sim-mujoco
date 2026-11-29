@@ -23,6 +23,10 @@ docker run "${args[@]}" "$image" -eu -o pipefail -c '
   # The allowed imageio release from the original reproduction also works.
   uv pip install --python /tmp/media/bin/python "imageio==2.37.0"
   /tmp/media/bin/python /check_media_install.py
+  # The robot repositories pin imageio[ffmpeg]==2.38.2; the built extra must resolve with it (#245).
+  uv venv /tmp/robot
+  uv pip install --dry-run --python /tmp/robot/bin/python "$wheel[media]" "imageio[ffmpeg]==2.38.2"
+  echo "Built media extra resolves with the robot imageio pin"
   uv venv /tmp/rejected
   printf "pillow==11.3.0\n" > /tmp/vulnerable.txt
   if uv pip install --dry-run --python /tmp/rejected/bin/python -c /tmp/vulnerable.txt "$wheel[media]" > /tmp/conflict.log 2>&1; then
