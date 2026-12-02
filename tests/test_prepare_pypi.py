@@ -33,35 +33,49 @@ def checkout(tmp_path):
         return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
 
     git("init", "-q")
-    git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.com",
-        "commit", "-qm", "Fixture", "--allow-empty")
+    git(
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.com",
+        "commit",
+        "-qm",
+        "Fixture",
+        "--allow-empty",
+    )
     git("tag", TAG)
     return root, git("rev-parse", "HEAD")
 
 
 def main_verification(revision):
-    return {"workflow_runs": [{
-        "path": ".github/workflows/verify.yml",
-        "status": "completed",
-        "conclusion": "success",
-        "event": "push",
-        "head_branch": "main",
-        "head_sha": revision,
-        "repository": {"full_name": REPOSITORY},
-        "head_repository": {"full_name": REPOSITORY},
-    }]}
+    return {
+        "workflow_runs": [
+            {
+                "path": ".github/workflows/verify.yml",
+                "status": "completed",
+                "conclusion": "success",
+                "event": "push",
+                "head_branch": "main",
+                "head_sha": revision,
+                "repository": {"full_name": REPOSITORY},
+                "head_repository": {"full_name": REPOSITORY},
+            }
+        ]
+    }
 
 
 def candidates(
-    directory, revision, requires="specs>=2.2.0", build="hatchling==1.27.0",
+    directory,
+    revision,
+    requires="specs>=2.2.0",
+    build="hatchling==1.27.0",
     bad_provenance=None,
 ):
     directory.mkdir()
     wheel = directory / f"{PREFIX}-py3-none-any.whl"
     sdist = directory / f"{PREFIX}.tar.gz"
     metadata = (
-        f"Metadata-Version: 2.4\nName: {STEM}\nVersion: {VERSION}\n"
-        f"Requires-Dist: {requires}\n"
+        f"Metadata-Version: 2.4\nName: {STEM}\nVersion: {VERSION}\nRequires-Dist: {requires}\n"
     ).encode()
 
     def build_provenance(archive):
@@ -88,8 +102,7 @@ def candidates(
         archive.writestr(f"{PREFIX}.dist-info/METADATA", metadata)
     with tarfile.open(sdist, "w:gz") as archive:
         manifest = (
-            f'[project]\ndependencies = ["{requires}"]\n'
-            f'[build-system]\nrequires = ["{build}"]\n'
+            f'[project]\ndependencies = ["{requires}"]\n[build-system]\nrequires = ["{build}"]\n'
         ).encode()
         for name, data in {
             "PKG-INFO": metadata,
@@ -109,14 +122,18 @@ def candidates(
         {"name": file.name, "digest": f"sha256:{digest(file)}", "state": "uploaded"}
         for file in [wheel, sdist, checksums]
     ]
-    return {
-        "tag_name": TAG,
-        "draft": False,
-        "prerelease": False,
-        "immutable": True,
-        "published_at": "2026-01-01",
-        "assets": assets,
-    }, wheel, sdist
+    return (
+        {
+            "tag_name": TAG,
+            "draft": False,
+            "prerelease": False,
+            "immutable": True,
+            "published_at": "2026-01-01",
+            "assets": assets,
+        },
+        wheel,
+        sdist,
+    )
 
 
 def test_only_authenticated_python_files_staged(tmp_path, checkout):
@@ -125,7 +142,9 @@ def test_only_authenticated_python_files_staged(tmp_path, checkout):
     record, wheel, sdist = candidates(assets, revision)
     (assets / "runtime-amd64.tar.gz").write_bytes(b"outside the staging set")
     versions = {"specs": {Version("2.2.0")}, "hatchling": {Version("1.27.0")}}
-    prepare(record, main_verification(revision), root, assets, out, TAG, revision, versions.__getitem__)
+    prepare(
+        record, main_verification(revision), root, assets, out, TAG, revision, versions.__getitem__
+    )
     assert sorted(path.name for path in out.iterdir()) == sorted([wheel.name, sdist.name])
     for file in (wheel, sdist):
         assert (out / file.name).read_bytes() == file.read_bytes()
@@ -147,7 +166,16 @@ def test_release_and_asset_identity_fail_before_lookup(tmp_path, checkout, failu
         sums.write_text("0" * 64 + f"  {wheel.name}\n")
         record["assets"][2]["digest"] = f"sha256:{hashlib.sha256(sums.read_bytes()).hexdigest()}"
     with pytest.raises(ValueError):
-        prepare(record, main_verification(revision), root, assets, out, TAG, revision, lambda name: pytest.fail(name))
+        prepare(
+            record,
+            main_verification(revision),
+            root,
+            assets,
+            out,
+            TAG,
+            revision,
+            lambda name: pytest.fail(name),
+        )
     assert not out.exists()
 
 
@@ -159,7 +187,16 @@ def test_direct_references_fail_even_when_behind_a_marker(tmp_path, checkout, di
     overrides = {"requires" if direct == "runtime" else "build": url}
     record, _, _ = candidates(assets, revision, **overrides)
     with pytest.raises(ValueError, match="Direct URLs are not eligible for PyPI: common"):
-        prepare(record, main_verification(revision), root, assets, out, TAG, revision, lambda name: pytest.fail(name))
+        prepare(
+            record,
+            main_verification(revision),
+            root,
+            assets,
+            out,
+            TAG,
+            revision,
+            lambda name: pytest.fail(name),
+        )
     assert not out.exists()
 
 
@@ -207,17 +244,19 @@ def test_receiver_only_prepares_on_bot_dispatched_protected_main():
     assert '-f branch=main -f event=push -f status=success -f head_sha="$revision"' in command
 
 
-
-@pytest.mark.parametrize("field,bad", [
-    ("path", ".github/workflows/other.yml"),
-    ("status", "in_progress"),
-    ("conclusion", "failure"),
-    ("event", "pull_request"),
-    ("head_branch", "feature"),
-    ("head_sha", "1" * 40),
-    ("repository", {"full_name": "Fork/example"}),
-    ("head_repository", {"full_name": "Fork/example"}),
-])
+@pytest.mark.parametrize(
+    "field,bad",
+    [
+        ("path", ".github/workflows/other.yml"),
+        ("status", "in_progress"),
+        ("conclusion", "failure"),
+        ("event", "pull_request"),
+        ("head_branch", "feature"),
+        ("head_sha", "1" * 40),
+        ("repository", {"full_name": "Fork/example"}),
+        ("head_repository", {"full_name": "Fork/example"}),
+    ],
+)
 def test_verification_must_match_exact_successful_main_push(tmp_path, checkout, field, bad):
     root, revision = checkout
     assets, out = tmp_path / "assets", tmp_path / "out"
@@ -231,23 +270,34 @@ def test_verification_must_match_exact_successful_main_push(tmp_path, checkout, 
 
 
 @pytest.mark.parametrize("archive", ["wheel", "sdist"])
-@pytest.mark.parametrize("field,bad", [
-    ("commit", "1" * 40),
-    ("state", "dirty"),
-    ("history", "after-tag"),
-    ("package_version", "0.0.0"),
-    ("base_version", "0.0.0"),
-    ("distribution", "another-project"),
-    ("distance", 1),
-])
+@pytest.mark.parametrize(
+    "field,bad",
+    [
+        ("commit", "1" * 40),
+        ("state", "dirty"),
+        ("history", "after-tag"),
+        ("package_version", "0.0.0"),
+        ("base_version", "0.0.0"),
+        ("distribution", "another-project"),
+        ("distance", 1),
+    ],
+)
 def test_both_authenticated_archives_must_bind_clean_tag(tmp_path, checkout, archive, field, bad):
     root, revision = checkout
     assets, out = tmp_path / "assets", tmp_path / "out"
     record, _, _ = candidates(assets, revision, bad_provenance=(archive, field, bad))
 
-    with pytest.raises(ValueError, match="build provenance does not match the clean tagged release"):
+    with pytest.raises(
+        ValueError, match="build provenance does not match the clean tagged release"
+    ):
         prepare(
-            record, main_verification(revision), root, assets, out, TAG, revision,
+            record,
+            main_verification(revision),
+            root,
+            assets,
+            out,
+            TAG,
+            revision,
             lambda name: pytest.fail(name),
         )
     assert not out.exists()

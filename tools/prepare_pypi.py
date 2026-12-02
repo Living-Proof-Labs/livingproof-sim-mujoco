@@ -132,7 +132,9 @@ def distribution_requirements(wheel, sdist, version, revision):
         prefix = f"{STEM}-{version}"
         validate_build_provenance(
             read_sdist_member(archive, f"{prefix}/src/{build_provenance}"),
-            version, revision, "Source distribution",
+            version,
+            revision,
+            "Source distribution",
         )
         sdist_requires = requires(read_sdist_member(archive, f"{prefix}/PKG-INFO"), version)
         source = tomllib.loads(read_sdist_member(archive, f"{prefix}/pyproject.toml").decode())
@@ -190,18 +192,36 @@ def prepare(record, verification, root, assets, output, tag, revision, lookup=pu
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("release_record", "verification_runs", "release_checkout", "download_dir", "output_dir"):
+    for name in (
+        "release_record",
+        "verification_runs",
+        "release_checkout",
+        "download_dir",
+        "output_dir",
+    ):
         parser.add_argument(name, type=Path)
     parser.add_argument("tag")
     parser.add_argument("revision")
     args = parser.parse_args()
     try:
         prepare(
-            json.loads(args.release_record.read_text()), json.loads(args.verification_runs.read_text()),
-            args.release_checkout, args.download_dir,
-            args.output_dir, args.tag, args.revision,
+            json.loads(args.release_record.read_text()),
+            json.loads(args.verification_runs.read_text()),
+            args.release_checkout,
+            args.download_dir,
+            args.output_dir,
+            args.tag,
+            args.revision,
         )
-    except (AttributeError, BadZipFile, KeyError, OSError, TypeError, ValueError, tarfile.TarError) as error:
+    except (
+        AttributeError,
+        BadZipFile,
+        KeyError,
+        OSError,
+        TypeError,
+        ValueError,
+        tarfile.TarError,
+    ) as error:
         parser.exit(1, f"Cannot stage {args.tag}: {error}\n")
 
 
