@@ -67,9 +67,13 @@ revision continues to skip deployment under the existing current-main policy.
 environment, request an OpenID Connect token, or upload anything. It accepts
 only the GitHub Actions bot on protected `main` and requires the requested
 immutable, stable release tag to resolve to a commit reachable from that main
-revision. It reuses the released manual's release check and verifies the
-original wheel and source distribution against GitHub's release asset digests
-and the originally published `SHA256SUMS`. It reads archive metadata without
+revision. It queries GitHub Actions independently for a completed successful
+`verify.yml` push for that exact revision on `main`; it never accepts a
+caller-supplied run ID or URL. It reuses the released manual's release check
+and verifies the original wheel and source distribution against GitHub's release asset digests
+and the originally published `SHA256SUMS`. The embedded build provenance in
+both archives must describe this exact distribution, version and commit, built
+from clean tagged source with no commits after the tag. It reads metadata without
 unpacking or running release code. Only the original Python files can be staged;
 the Debian package, image and wheelhouse are not candidates. Staging is local to
 the job and is deleted when it exits. The public dependency check does not
@@ -90,7 +94,11 @@ Once the PyPI organization has a publisher slot for this repository, register
 immutable shared publication action when ready. A follow-up can have the
 existing trusted release assembly request this receiver on `main` using
 its short-lived `GITHUB_TOKEN` and the `workflow_dispatch` event exception,
-only after publication and verification of the exact release. This is not a
+only after publication and verification of the exact release. The eventual
+handoff must account for the sender's verification workflow still running
+after it dispatches: wait a bounded time for GitHub to report that exact run
+successful before staging, without having the sender wait on the receiver.
+This is not a
 manual release step or an automatic `release: published` trigger: the latter
 does not start a new workflow for releases created with the built-in token.
 No sender, workflow permission or existing release behavior changes here.

@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   prepare:
@@ -44,6 +45,9 @@ jobs:
           trap 'rm -rf "$root"' EXIT
           git worktree add --detach "$root/source" "$revision"
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$root/release.json"
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs" \
+            -f branch=main -f event=push -f status=success -f head_sha="$revision" \
+            > "$root/verification.json"
           mkdir "$root/assets"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$root/assets" \
             --pattern SHA256SUMS --pattern "livingproof_sim_mujoco-$version-py3-none-any.whl" \
@@ -52,6 +56,7 @@ jobs:
           printf '%s\n' 'packaging==25.0 --hash=sha256:29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484' > "$root/requirements.txt"
           "$root/venv/bin/python" -m pip --isolated install --no-deps --only-binary=:all: \
             --require-hashes --index-url https://pypi.org/simple -r "$root/requirements.txt"
-          "$root/venv/bin/python" tools/prepare_pypi.py "$root/release.json" "$root/source" \
+          "$root/venv/bin/python" tools/prepare_pypi.py "$root/release.json" "$root/verification.json" \
+            "$root/source" \
             "$root/assets" "$root/candidate" "$RELEASE_TAG" "$revision"
           echo "Verified and staged the original Python distributions for $RELEASE_TAG ($revision). No upload." >> "$GITHUB_STEP_SUMMARY"

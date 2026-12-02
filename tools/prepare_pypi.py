@@ -23,6 +23,25 @@ from released_manual import validate_release
 
 PROJECT = "livingproof-sim-mujoco"
 STEM = "livingproof_sim_mujoco"
+REPOSITORY = "Living-Proof-Labs/livingproof-sim-mujoco"
+VERIFY_WORKFLOW = ".github/workflows/verify.yml"
+MAX_METADATA_BYTES = 1024 * 1024
+
+
+def validate_verification_run(response, revision):
+    for run in response["workflow_runs"]:
+        if (
+            run.get("path") == VERIFY_WORKFLOW
+            and run.get("status") == "completed"
+            and run.get("conclusion") == "success"
+            and run.get("event") == "push"
+            and run.get("head_branch") == "main"
+            and run.get("head_sha") == revision
+            and (run.get("repository") or {}).get("full_name") == REPOSITORY
+            and (run.get("head_repository") or {}).get("full_name") == REPOSITORY
+        ):
+            return
+    raise ValueError(f"No successful verify.yml main push for {revision}")
 
 
 def authenticated_assets(record, assets, version):
@@ -69,22 +88,52 @@ def requires(metadata_bytes, version):
 
 def read_sdist_member(sdist, name):
     matches = [member for member in sdist.getmembers() if member.name == name]
-    if len(matches) != 1 or not matches[0].isfile() or matches[0].size > 1024 * 1024:
+    if len(matches) != 1 or not matches[0].isfile() or matches[0].size > MAX_METADATA_BYTES:
         raise ValueError(f"Expected a unique regular metadata entry: {name}")
     with closing(sdist.extractfile(matches[0])) as handle:
         return handle.read()
 
 
-def distribution_requirements(wheel, sdist, version):
+def read_wheel_member(wheel, name):
+    entries = [entry for entry in wheel.infolist() if entry.filename == name]
+    if len(entries) != 1 or entries[0].file_size > MAX_METADATA_BYTES:
+        raise ValueError(f"Expected a unique small wheel metadata entry: {name}")
+    return wheel.read(entries[0])
+
+
+def validate_build_provenance(data, version, revision, label):
+    provenance = json.loads(data)
+    identity = provenance["identity"]
+    if (
+        provenance.get("format_version") != 1
+        or provenance.get("distribution") != PROJECT
+        or provenance.get("package_version") != version
+        or identity.get("format_version") != 1
+        or identity.get("base_version") != version
+        or identity.get("commit") != revision
+        or identity.get("history") != "tagged"
+        or identity.get("state") != "clean"
+        or type(identity.get("distance")) is not int
+        or identity["distance"] != 0
+    ):
+        raise ValueError(f"{label} build provenance does not match the clean tagged release")
+
+
+def distribution_requirements(wheel, sdist, version, revision):
+    build_provenance = f"{STEM}/_build_provenance.json"
     wheel_name = f"{STEM}-{version}.dist-info/METADATA"
     with ZipFile(wheel) as archive:
-        entries = [entry for entry in archive.infolist() if entry.filename == wheel_name]
-        if len(entries) != 1 or entries[0].file_size > 1024 * 1024:
-            raise ValueError("Expected one small wheel METADATA entry")
-        wheel_requires = requires(archive.read(entries[0]), version)
+        validate_build_provenance(
+            read_wheel_member(archive, build_provenance), version, revision, "Wheel"
+        )
+        wheel_requires = requires(read_wheel_member(archive, wheel_name), version)
 
     with tarfile.open(sdist, "r:gz") as archive:
         prefix = f"{STEM}-{version}"
+        validate_build_provenance(
+            read_sdist_member(archive, f"{prefix}/src/{build_provenance}"),
+            version, revision, "Source distribution",
+        )
         sdist_requires = requires(read_sdist_member(archive, f"{prefix}/PKG-INFO"), version)
         source = tomllib.loads(read_sdist_member(archive, f"{prefix}/pyproject.toml").decode())
 
@@ -128,11 +177,12 @@ def validate_dependencies(requirements, lookup=public_versions):
         raise ValueError("Ineligible dependencies:\n- " + "\n- ".join(sorted(set(failures))))
 
 
-def prepare(record, root, assets, output, tag, revision, lookup=public_versions):
+def prepare(record, verification, root, assets, output, tag, revision, lookup=public_versions):
     version = tag.removeprefix("v")
     validate_release(record, version, tag, revision, root)
+    validate_verification_run(verification, revision)
     wheel, sdist = authenticated_assets(record, assets, version)
-    validate_dependencies(distribution_requirements(wheel, sdist, version), lookup)
+    validate_dependencies(distribution_requirements(wheel, sdist, version, revision), lookup)
     output.mkdir()
     for asset in (wheel, sdist):
         shutil.copyfile(asset, output / asset.name)
@@ -140,17 +190,18 @@ def prepare(record, root, assets, output, tag, revision, lookup=public_versions)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("release_record", "release_checkout", "download_dir", "output_dir"):
+    for name in ("release_record", "verification_runs", "release_checkout", "download_dir", "output_dir"):
         parser.add_argument(name, type=Path)
     parser.add_argument("tag")
     parser.add_argument("revision")
     args = parser.parse_args()
     try:
         prepare(
-            json.loads(args.release_record.read_text()), args.release_checkout, args.download_dir,
+            json.loads(args.release_record.read_text()), json.loads(args.verification_runs.read_text()),
+            args.release_checkout, args.download_dir,
             args.output_dir, args.tag, args.revision,
         )
-    except (BadZipFile, KeyError, OSError, ValueError, tarfile.TarError) as error:
+    except (AttributeError, BadZipFile, KeyError, OSError, TypeError, ValueError, tarfile.TarError) as error:
         parser.exit(1, f"Cannot stage {args.tag}: {error}\n")
 
 
