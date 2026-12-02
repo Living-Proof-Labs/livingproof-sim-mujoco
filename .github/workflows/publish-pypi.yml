@@ -1,0 +1,57 @@
+name: Prepare PyPI distributions
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Exact immutable GitHub release tag (vMAJOR.MINOR.PATCH)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-sim-mujoco' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.actor == 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare a verified release candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo 'Expected an exact stable release tag: vMAJOR.MINOR.PATCH' >&2
+            exit 1
+          }
+          version=${RELEASE_TAG#v}
+          ref="refs/tags/$RELEASE_TAG"
+          revision=$(git rev-parse --verify "$ref^{commit}")
+          git merge-base --is-ancestor "$revision" HEAD
+          root=$(mktemp -d)
+          trap 'rm -rf "$root"' EXIT
+          git worktree add --detach "$root/source" "$revision"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$root/release.json"
+          mkdir "$root/assets"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$root/assets" \
+            --pattern SHA256SUMS --pattern "livingproof_sim_mujoco-$version-py3-none-any.whl" \
+            --pattern "livingproof_sim_mujoco-$version.tar.gz"
+          python3 -m venv "$root/venv"
+          printf '%s\n' 'packaging==25.0 --hash=sha256:29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484' > "$root/requirements.txt"
+          "$root/venv/bin/python" -m pip --isolated install --no-deps --only-binary=:all: \
+            --require-hashes --index-url https://pypi.org/simple -r "$root/requirements.txt"
+          "$root/venv/bin/python" tools/prepare_pypi.py "$root/release.json" "$root/source" \
+            "$root/assets" "$root/candidate" "$RELEASE_TAG" "$revision"
+          echo "Verified and staged the original Python distributions for $RELEASE_TAG ($revision). No upload." >> "$GITHUB_STEP_SUMMARY"

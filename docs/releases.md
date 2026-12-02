@@ -60,3 +60,37 @@ that workflow run. It revalidates the same existing release and rebuilds from it
 exact source; it does not call the writer or draft finalizer. Do not rerun all
 jobs to retry delivery: immutable release assets cannot be replaced. A stale
 revision continues to skip deployment under the existing current-main policy.
+
+## Future PyPI delivery
+
+`publish-pypi.yml` is a preparation receiver only. It does not use the PyPI
+environment, request an OpenID Connect token, or upload anything. It accepts
+only the GitHub Actions bot on protected `main` and requires the requested
+immutable, stable release tag to resolve to a commit reachable from that main
+revision. It reuses the released manual's release check and verifies the
+original wheel and source distribution against GitHub's release asset digests
+and the originally published `SHA256SUMS`. It reads archive metadata without
+unpacking or running release code. Only the original Python files can be staged;
+the Debian package, image and wheelhouse are not candidates. Staging is local to
+the job and is deleted when it exits. The public dependency check does not
+replace isolated wheel and source installation tests.
+
+The current release is not PyPI-eligible. Its runtime and build still reference
+Common's GitHub wheel directly, and runtime references Specs from a Git tag.
+The PyPI name for Specs' subproject is `livingproof-scenario-parameters`; Git
+tag `v2.3.0` packages distribution version `2.2.0`, which is not on PyPI.
+Do not use the tag number as a package version, rewrite immutable assets, or
+publish a placeholder. Release the genuine Specs package, migrate both
+dependencies to public PyPI declarations, and verify new MuJoCo wheel and
+source installs before activating delivery.
+
+See [Collaboration Guidelines #27](https://github.com/Living-Proof-Labs/collaboration-guidelines/issues/27).
+Once the PyPI organization has a publisher slot for this repository, register
+`publish-pypi.yml` and the main-only `pypi` environment; use the released,
+immutable shared publication action when ready. A follow-up can have the
+existing trusted release assembly request this receiver on `main` using
+its short-lived `GITHUB_TOKEN` and the `workflow_dispatch` event exception,
+only after publication and verification of the exact release. This is not a
+manual release step or an automatic `release: published` trigger: the latter
+does not start a new workflow for releases created with the built-in token.
+No sender, workflow permission or existing release behavior changes here.
