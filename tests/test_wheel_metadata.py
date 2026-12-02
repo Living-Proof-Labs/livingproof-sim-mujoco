@@ -75,3 +75,18 @@ def test_specs_runtime_requirement_uses_the_registry(metadata):
     assert specs.marker is None
     (pin,) = specs.specifier
     assert pin.operator == "==" and "*" not in pin.version
+
+
+def test_common_build_and_runtime_use_same_exact_pypi_version(metadata):
+    project = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text())
+    runtime = map(Requirement, metadata.get_all("Requires-Dist"))
+    build = map(Requirement, project["build-system"]["requires"])
+    declared_runtime = map(Requirement, project["project"]["dependencies"])
+    (runtime_common,) = [value for value in runtime if value.name == "livingproof-common"]
+    (build_common,) = [value for value in build if value.name == runtime_common.name]
+    (declared_common,) = [value for value in declared_runtime if value.name == runtime_common.name]
+    assert runtime_common == build_common == declared_common
+    assert runtime_common.url is None
+    assert runtime_common.marker is None
+    (pin,) = runtime_common.specifier
+    assert pin.operator == "==" and "*" not in pin.version
