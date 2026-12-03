@@ -5,6 +5,7 @@ import email
 import os
 from pathlib import Path
 import subprocess
+import tomllib
 import zipfile
 
 from packaging.requirements import Requirement
@@ -61,3 +62,33 @@ def test_built_wheel_requires_a_numpy_range_robot_repos_can_resolve(metadata):
     for version in ("2.4.6", "2.5.4", "2.5.5"):
         assert specifier.contains(version), version
     assert not specifier.contains("3.0.0")
+
+
+def test_specs_runtime_requirement_uses_the_registry(metadata):
+    project = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text())
+    dependencies = map(Requirement, project["project"]["dependencies"])
+    (declared,) = [
+        value for value in dependencies if value.name == "livingproof-scenario-parameters"
+    ]
+    requirements = map(Requirement, metadata.get_all("Requires-Dist"))
+    (specs,) = [value for value in requirements if value.name == declared.name]
+    assert specs == declared
+    assert specs.url is None
+    assert specs.marker is None
+    (pin,) = specs.specifier
+    assert pin.operator == "==" and "*" not in pin.version
+
+
+def test_common_build_and_runtime_use_same_exact_pypi_version(metadata):
+    project = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text())
+    runtime = map(Requirement, metadata.get_all("Requires-Dist"))
+    build = map(Requirement, project["build-system"]["requires"])
+    declared_runtime = map(Requirement, project["project"]["dependencies"])
+    (runtime_common,) = [value for value in runtime if value.name == "livingproof-common"]
+    (build_common,) = [value for value in build if value.name == runtime_common.name]
+    (declared_common,) = [value for value in declared_runtime if value.name == runtime_common.name]
+    assert runtime_common == build_common == declared_common
+    assert runtime_common.url is None
+    assert runtime_common.marker is None
+    (pin,) = runtime_common.specifier
+    assert pin.operator == "==" and "*" not in pin.version

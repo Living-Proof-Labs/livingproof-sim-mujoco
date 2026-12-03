@@ -173,7 +173,7 @@ def test_help_and_version():
     """Given an installed command, when help or version is requested, then scope and pinned dependency identities are visible."""
     assert "capability PASS" in invoke("--help").stdout
     data = json.loads(invoke("--version").stdout)
-    assert data["livingproof_common"] == "1.0.0"
+    assert data["livingproof_common"] == "1.0.56"
     assert data["mujoco"] == "3.17.0"
     if os.environ.get("INSTALLED_PRODUCT"):
         assert data["provenance"] == "recorded-build"
