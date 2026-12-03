@@ -34,6 +34,10 @@ def checkout(tmp_path):
         return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
 
     git("init", "-q")
+    receiver = root / ".github/workflows/publish-pypi.yml"
+    receiver.parent.mkdir(parents=True)
+    receiver.write_text("# Benign fixture enrollment\n")
+    git("add", ".github/workflows/publish-pypi.yml")
     git(
         "-c",
         "user.name=Fixture",
@@ -517,3 +521,71 @@ def test_receiver_fetches_explicit_attempt_without_latest_run_fallback():
     assert 'actions/runs/$RELEASE_RUN_ID/attempts/$attempt"' in command
     assert 'actions/runs/$RELEASE_RUN_ID"' not in command
     assert "'release_run_attempt': int(sys.argv[3])" in command
+
+
+def test_enrollment_uses_immutable_source_not_current_worktree(checkout):
+    from prepare_pypi import validate_source_enrollment
+
+    root, revision = checkout
+    validate_source_enrollment(root, revision)
+    # A worktree file cannot enroll a historical commit that did not contain it.
+    tree = subprocess.check_output(["git", "-C", str(root), "mktree"], input="", text=True).strip()
+    old = subprocess.check_output(
+        [
+            "git",
+            "-C",
+            str(root),
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.com",
+            "commit-tree",
+            tree,
+        ],
+        input="pre-enrollment",
+        text=True,
+    ).strip()
+    with pytest.raises(ValueError, match="predates PyPI receiver enrollment"):
+        validate_source_enrollment(root, old)
+    assert (root / ".github/workflows/publish-pypi.yml").exists()
+
+
+@pytest.mark.parametrize(
+    "failed_required",
+    [None, "verify", "verify (arm64)", "publish-tests", "assemble", "Repository verification gate"],
+)
+def test_pages_failure_does_not_replace_required_python_success(checkout, failed_required):
+    from prepare_pypi import validate_verification_run
+
+    _, revision = checkout
+    proof = handoff(revision)
+    proof["workflow_runs"][0].update(status="completed", conclusion="failure")
+    proof["jobs"].append(
+        dict(
+            name="deploy-docs",
+            run_id=42,
+            run_attempt=2,
+            head_sha=revision,
+            status="completed",
+            conclusion="failure",
+        )
+    )
+    if failed_required:
+        next(job for job in proof["jobs"] if job["name"] == failed_required)["conclusion"] = (
+            "failure"
+        )
+        with pytest.raises(ValueError):
+            validate_verification_run(proof, revision)
+    else:
+        validate_verification_run(proof, revision)
+
+
+@pytest.mark.parametrize("conclusion", ["cancelled", "timed_out", "neutral"])
+def test_cancelled_or_incomplete_sender_still_refuses(checkout, conclusion):
+    from prepare_pypi import validate_verification_run
+
+    _, revision = checkout
+    proof = handoff(revision)
+    proof["workflow_runs"][0].update(status="completed", conclusion=conclusion)
+    with pytest.raises(ValueError):
+        validate_verification_run(proof, revision)

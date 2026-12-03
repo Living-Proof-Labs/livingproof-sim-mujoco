@@ -108,3 +108,11 @@ always comes from that attempt endpoint, never the latest rerun.
 Exact pending MuJoCo Trusted Publisher registration was independently confirmed.
 Keep this draft until the separately owned #278 registry lock genuinely passes
 and is integrated; a pending registration alone is not publication proof.
+
+The receiver also requires a regular `publish-pypi.yml` file in the exact immutable
+release source tree; a current worktree file cannot enroll a pre-enrollment release.
+An aggregate failed workflow is eligible only when the exact required native,
+test-publication, assembly and verification-gate jobs succeeded at the bound SHA
+and attempt. This keeps an unrelated Pages failure from vetoing Python publication;
+cancelled, timed-out or incomplete required evidence still refuses. Freshness and
+all immutable asset checks remain mandatory.

@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import tarfile
 import tomllib
 from urllib.error import HTTPError
@@ -36,8 +37,8 @@ def handoff_jobs_match(response, run):
     if (
         not isinstance(expected, int)
         or run.get("id") != expected
-        or run.get("status") not in {"in_progress", "completed"}
-        or run.get("conclusion") not in {None, "success"}
+        or (run.get("status"), run.get("conclusion"))
+        not in {("in_progress", None), ("completed", "success"), ("completed", "failure")}
         or type(response.get("release_run_attempt")) is not int
         or response["release_run_attempt"] < 1
         or run.get("run_attempt") != response["release_run_attempt"]
@@ -239,7 +240,29 @@ def validate_dependencies(requirements, lookup=public_versions):
         raise ValueError("Ineligible dependencies:\n- " + "\n- ".join(sorted(set(failures))))
 
 
+def validate_source_enrollment(root, revision):
+    """Only an immutable source tree already enrolling the receiver may publish."""
+    try:
+        entry = subprocess.check_output(
+            [
+                "git",
+                "-C",
+                str(root),
+                "ls-tree",
+                revision,
+                "--",
+                ".github/workflows/publish-pypi.yml",
+            ],
+            text=True,
+        ).strip()
+    except subprocess.CalledProcessError as error:
+        raise ValueError("Cannot authenticate release source enrollment") from error
+    if not re.fullmatch(r"100644 blob [0-9a-f]{40}\t\.github/workflows/publish-pypi\.yml", entry):
+        raise ValueError("Release source predates PyPI receiver enrollment")
+
+
 def prepare(record, verification, root, assets, output, tag, revision, lookup=public_versions):
+    validate_source_enrollment(root, revision)
     version = tag.removeprefix("v")
     validate_release(record, version, tag, revision, root)
     validate_verification_run(verification, revision)
