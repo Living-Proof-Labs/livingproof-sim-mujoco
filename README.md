@@ -137,6 +137,6 @@ been exercised by these local container tests.
 
 Runtime dependencies are hash-locked in uv.lock; MuJoCo 3.17.0 is exact-pinned. numpy is a range (`>=2.4.6,<3`) so robot repositories that pin their own numpy can resolve against any simulator release; the lock holds one tested version.
 The engine wheel bundles the native engine. Shared identity uses the released
-[livingproof-common v1.0.0 wheel](https://github.com/Living-Proof-Labs/livingproof-common/releases/tag/v1.0.0),
-verified as the latest release on 2026-10-26. No copied version algorithm.
+[livingproof-common 1.0.56](https://pypi.org/project/livingproof-common/1.0.56/). Scenario resolution uses
+[livingproof-scenario-parameters 3.3.0](https://pypi.org/project/livingproof-scenario-parameters/3.3.0/).
 See docs/evidence.md for actual tested platforms and remaining release gates.
