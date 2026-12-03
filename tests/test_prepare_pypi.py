@@ -220,28 +220,121 @@ def test_missing_or_unsatisfiable_public_requirement_fails_before_staging(
     assert not out.exists()
 
 
-def test_receiver_only_prepares_on_bot_dispatched_protected_main():
+def test_automatic_handoff_keeps_publication_separate_from_required_checks():
     import yaml
 
     root = TOOLS.parent
-    workflow = yaml.load(
-        (root / ".github/workflows/publish-pypi.yml").read_text(), Loader=yaml.BaseLoader
-    )
+
+    def load(name):
+        return yaml.load((root / ".github/workflows" / name).read_text(), Loader=yaml.BaseLoader)
+
+    workflow = load("publish-pypi.yml")
     assert set(workflow["on"]) == {"workflow_dispatch"}
-    assert workflow["permissions"] == {"contents": "read", "actions": "read"}
-    assert set(workflow["on"]["workflow_dispatch"]["inputs"]) == {"tag"}
-    assert set(workflow["jobs"]) == {"prepare"}
-    job = workflow["jobs"]["prepare"]
-    for guard in ("github.ref_protected", "refs/heads/main", "github-actions[bot]"):
-        assert guard in job["if"]
-    assert "environment" not in job
-    actions = [step["uses"] for step in job["steps"] if "uses" in step]
-    assert len(actions) == 1 and actions[0].startswith("actions/checkout@")
-    command = next(step["run"] for step in job["steps"] if "run" in step)
-    assert 'git merge-base --is-ancestor "$revision" HEAD' in command
-    assert "tools/prepare_pypi.py" in command
-    assert "actions/workflows/verify.yml/runs" in command
-    assert '-f branch=main -f event=push -f status=success -f head_sha="$revision"' in command
+    assert workflow["permissions"] == {}
+    assert set(workflow["on"]["workflow_dispatch"]["inputs"]) == {
+        "release_tag",
+        "source_sha",
+        "release_run_id",
+    }
+    assert set(workflow["jobs"]) == {"prepare", "publish"}
+    for job in workflow["jobs"].values():
+        for guard in (
+            "github.ref_protected",
+            "refs/heads/main",
+            "github-actions[bot]",
+            "workflow_dispatch",
+        ):
+            assert guard in job["if"]
+    prepare_job = workflow["jobs"]["prepare"]
+    assert prepare_job["permissions"] == {"contents": "read", "actions": "read"}
+    assert "environment" not in prepare_job
+    publish = workflow["jobs"]["publish"]
+    assert publish["environment"] == "pypi"
+    assert publish["permissions"] == {"id-token": "write"}
+    assert publish["steps"][-2]["uses"].startswith(
+        "Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@75fd9fa"
+    )
+    assert publish["steps"][-1]["uses"].startswith("pypa/gh-action-pypi-publish@7245906")
+    verify = load("verify.yml")
+    sender = verify["jobs"]["queue-pypi"]
+    assert sender["needs"] == ["release", "assemble", "verification-gate"]
+    assert sender["permissions"] == {"actions": "write", "contents": "read"}
+    assert sender["continue-on-error"] == "true"
+    assert "github.event_name == 'push'" in sender["if"]
+    assert "queue-pypi" not in verify["jobs"]["verification-gate"]["needs"]
+    assert len(sender["steps"]) == 1
+    assert sender["steps"][0]["with"] == {
+        "tag": "${{ needs.release.outputs.git-tag }}",
+        "source-sha": "${{ github.sha }}",
+    }
+
+
+def handoff(revision):
+    record = main_verification(revision)
+    run = record["workflow_runs"][0]
+    run.update(id=42, run_attempt=2, status="in_progress", conclusion=None)
+    record["release_run_id"] = 42
+    record["jobs"] = [
+        dict(
+            name=name,
+            run_id=42,
+            run_attempt=2,
+            head_sha=revision,
+            status="completed",
+            conclusion="success",
+        )
+        for name in (
+            "verify",
+            "verify (arm64)",
+            "publish-tests",
+            "assemble",
+            "Repository verification gate",
+        )
+    ]
+    return record
+
+
+def test_exact_successful_jobs_allow_sender_to_finish_independently(checkout):
+    from prepare_pypi import validate_verification_run
+
+    _, revision = checkout
+    validate_verification_run(handoff(revision), revision)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("run_id", 43),
+        ("run_attempt", 1),
+        ("head_sha", "f" * 40),
+        ("status", "in_progress"),
+        ("conclusion", "failure"),
+    ],
+)
+def test_handoff_rejects_wrong_or_unfinished_release_attempt(checkout, field, value):
+    from prepare_pypi import validate_verification_run
+
+    _, revision = checkout
+    record = handoff(revision)
+    record["jobs"][3][field] = value
+    with pytest.raises(ValueError):
+        validate_verification_run(record, revision)
+
+
+@pytest.mark.parametrize("mode", ["missing", "duplicate", "wrong-run"])
+def test_handoff_requires_complete_unique_job_identity(checkout, mode):
+    from prepare_pypi import validate_verification_run
+
+    _, revision = checkout
+    record = handoff(revision)
+    if mode == "missing":
+        record["jobs"].pop()
+    elif mode == "duplicate":
+        record["jobs"].append(record["jobs"][0])
+    else:
+        record["release_run_id"] = 43
+    with pytest.raises(ValueError):
+        validate_verification_run(record, revision)
 
 
 @pytest.mark.parametrize(
@@ -301,3 +394,49 @@ def test_both_authenticated_archives_must_bind_clean_tag(tmp_path, checkout, arc
             lambda name: pytest.fail(name),
         )
     assert not out.exists()
+
+
+def test_real_prepare_cli_stages_exact_benign_fixture_bytes(tmp_path, checkout, monkeypatch):
+    import prepare_pypi
+
+    root, revision = checkout
+    assets, output = tmp_path / "assets", tmp_path / "candidate"
+    release, wheel, sdist = candidates(assets, revision)
+    record = tmp_path / "release.json"
+    verification = tmp_path / "verification.json"
+    record.write_text(json.dumps(release))
+    verification.write_text(json.dumps(handoff(revision)))
+    # Synthetic registry response only: no claim that these fixture projects were published.
+    response = json.dumps(
+        {"releases": {"2.2.0": [{"yanked": False}], "1.27.0": [{"yanked": False}]}}
+    ).encode()
+    monkeypatch.setattr(prepare_pypi, "urlopen", lambda *args, **kwargs: BytesIO(response))
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "prepare_pypi.py",
+            str(record),
+            str(verification),
+            str(root),
+            str(assets),
+            str(output),
+            TAG,
+            revision,
+        ],
+    )
+    prepare_pypi.main()
+    assert {p.name: p.read_bytes() for p in output.iterdir()} == {
+        p.name: p.read_bytes() for p in (wheel, sdist)
+    }
+
+
+def test_completed_sender_cannot_bypass_exact_attempt_job_checks(checkout):
+    from prepare_pypi import validate_verification_run
+
+    _, revision = checkout
+    record = handoff(revision)
+    record["workflow_runs"][0].update(status="completed", conclusion="success")
+    record["jobs"][3]["run_attempt"] = 1
+    with pytest.raises(ValueError):
+        validate_verification_run(record, revision)

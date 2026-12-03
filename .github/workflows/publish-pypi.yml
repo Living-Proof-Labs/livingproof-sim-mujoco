@@ -1,35 +1,47 @@
-name: Prepare PyPI distributions
-
+# SPDX-License-Identifier: Apache-2.0
+name: Publish tested MuJoCo distributions to PyPI
+run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: Exact immutable GitHub release tag (vMAJOR.MINOR.PATCH)
+      release_tag:
         required: true
         type: string
-
-permissions:
-  contents: read
-  actions: read
-
+      source_sha:
+        required: true
+        type: string
+      release_run_id:
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: mujoco-pypi-${{ inputs.source_sha }}
+  cancel-in-progress: false
 jobs:
   prepare:
     if: >-
       github.repository == 'Living-Proof-Labs/livingproof-sim-mujoco' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
-      github.actor == 'github-actions[bot]'
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact-id: ${{ steps.retain.outputs.artifact-id }}
+      checksums: ${{ steps.checksums.outputs.checksums }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Prepare a verified release candidate
+      - name: Prepare exact immutable release assets
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -37,17 +49,30 @@ jobs:
             echo 'Expected an exact stable release tag: vMAJOR.MINOR.PATCH' >&2
             exit 1
           }
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$RELEASE_RUN_ID" =~ ^[1-9][0-9]*$ ]]
           version=${RELEASE_TAG#v}
           ref="refs/tags/$RELEASE_TAG"
           revision=$(git rev-parse --verify "$ref^{commit}")
+          [[ "$revision" == "$SOURCE_SHA" ]]
           git merge-base --is-ancestor "$revision" HEAD
-          root=$(mktemp -d)
-          trap 'rm -rf "$root"' EXIT
+          root="$RUNNER_TEMP/pypi-prepare"
+          mkdir "$root"
           git worktree add --detach "$root/source" "$revision"
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$root/release.json"
-          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs" \
-            -f branch=main -f event=push -f status=success -f head_sha="$revision" \
-            > "$root/verification.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN_ID" > "$root/run.json"
+          attempt=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run_attempt"])' "$root/run.json")
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN_ID/attempts/$attempt/jobs?per_page=100" > "$root/jobs.json"
+          python3 - "$root" "$RELEASE_RUN_ID" <<'PYTHON'
+          import json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          pages = json.loads((root / 'jobs.json').read_text())
+          jobs = [job for page in pages for job in page['jobs']]
+          if not pages or len(jobs) != pages[0]['total_count']:
+              raise SystemExit('Incomplete release job listing')
+          record = {'workflow_runs': [json.loads((root / 'run.json').read_text())],
+                    'jobs': jobs, 'release_run_id': int(sys.argv[2])}
+          (root / 'verification.json').write_text(json.dumps(record))
+          PYTHON
           mkdir "$root/assets"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$root/assets" \
             --pattern SHA256SUMS --pattern "livingproof_sim_mujoco-$version-py3-none-any.whl" \
@@ -59,4 +84,60 @@ jobs:
           "$root/venv/bin/python" tools/prepare_pypi.py "$root/release.json" "$root/verification.json" \
             "$root/source" \
             "$root/assets" "$root/candidate" "$RELEASE_TAG" "$revision"
-          echo "Verified and staged the original Python distributions for $RELEASE_TAG ($revision). No upload." >> "$GITHUB_STEP_SUMMARY"
+      - name: Test clean wheel and source installs
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/pypi-prepare"
+          for archive in "$root/candidate"/*; do
+            envdir=$(mktemp -d)
+            python3 -m venv "$envdir"
+            "$envdir/bin/python" -m pip --isolated install --index-url https://pypi.org/simple "$archive"
+            "$envdir/bin/python" -m pip check
+            "$envdir/bin/python" -c 'import importlib.metadata,os; assert importlib.metadata.version("livingproof-sim-mujoco") == os.environ["RELEASE_TAG"][1:]'
+            "$envdir/bin/livingproof-sim-mujoco" --help
+          done
+      - name: Seal original tested bytes
+        id: checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/pypi-prepare/candidate"
+          for archive in *; do cmp "$archive" "../assets/$archive"; done
+          {
+            echo 'checksums<<CHECKED_SHA256SUMS'
+            sha256sum -- *
+            echo 'CHECKED_SHA256SUMS'
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: retain
+        with:
+          name: mujoco-pypi-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pypi-prepare/candidate/*
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: prepare
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-sim-mujoco' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: pypi-dist/
+          merge-multiple: true
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
+        with:
+          checksums: ${{ needs.prepare.outputs.checksums }}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: pypi-dist/

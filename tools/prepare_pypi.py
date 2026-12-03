@@ -28,12 +28,49 @@ VERIFY_WORKFLOW = ".github/workflows/verify.yml"
 MAX_METADATA_BYTES = 1024 * 1024
 
 
+def handoff_jobs_match(response, run):
+    """Allow a still-running sender only after its exact required jobs succeeded."""
+    jobs = response.get("jobs", [])
+    expected = response.get("release_run_id")
+    if (
+        not isinstance(expected, int)
+        or run.get("id") != expected
+        or run.get("status") not in {"in_progress", "completed"}
+        or run.get("conclusion") not in {None, "success"}
+        or not isinstance(run.get("run_attempt"), int)
+    ):
+        return False
+    for name in (
+        "verify",
+        "verify (arm64)",
+        "publish-tests",
+        "assemble",
+        "Repository verification gate",
+    ):
+        matches = [job for job in jobs if job.get("name") == name]
+        if len(matches) != 1:
+            return False
+        job = matches[0]
+        if (
+            job.get("run_id") != expected
+            or job.get("run_attempt") != run["run_attempt"]
+            or job.get("head_sha") != run.get("head_sha")
+            or job.get("status") != "completed"
+            or job.get("conclusion") != "success"
+        ):
+            return False
+    return True
+
+
 def validate_verification_run(response, revision):
     for run in response["workflow_runs"]:
         if (
             run.get("path") == VERIFY_WORKFLOW
-            and run.get("status") == "completed"
-            and run.get("conclusion") == "success"
+            and ("release_run_id" not in response or handoff_jobs_match(response, run))
+            and (
+                (run.get("status") == "completed" and run.get("conclusion") == "success")
+                or handoff_jobs_match(response, run)
+            )
             and run.get("event") == "push"
             and run.get("head_branch") == "main"
             and run.get("head_sha") == revision

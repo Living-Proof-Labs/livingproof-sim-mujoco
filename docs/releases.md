@@ -61,44 +61,35 @@ exact source; it does not call the writer or draft finalizer. Do not rerun all
 jobs to retry delivery: immutable release assets cannot be replaced. A stale
 revision continues to skip deployment under the existing current-main policy.
 
-## Future PyPI delivery
+## Automatic PyPI delivery (draft rollout)
 
-`publish-pypi.yml` is a preparation receiver only. It does not use the PyPI
-environment, request an OpenID Connect token, or upload anything. It accepts
-only the GitHub Actions bot on protected `main` and requires the requested
-immutable, stable release tag to resolve to a commit reachable from that main
-revision. It queries GitHub Actions independently for a completed successful
-`verify.yml` push for that exact revision on `main`; it never accepts a
-caller-supplied run ID or URL. It reuses the released manual's release check
-and verifies the original wheel and source distribution against GitHub's release asset digests
-and the originally published `SHA256SUMS`. The embedded build provenance in
-both archives must describe this exact distribution, version and commit, built
-from clean tagged source with no commits after the tag. It reads metadata without
-unpacking or running release code. Only the original Python files can be staged;
-the Debian package, image and wheelhouse are not candidates. Staging is local to
-the job and is deleted when it exits. The public dependency check does not
-replace isolated wheel and source installation tests.
+After protected-main release assembly and the required verification gate succeed,
+`queue-pypi` hands the exact tag and source SHA to `publish-pypi.yml` with the
+built-in token. It does not block required verification, rebuild assets, or claim
+PyPI success. The shared dispatch and verification actions are pinned to immutable
+Guidelines v9.15.0 (`75fd9fa12193002657426e4dcd61611e1efa41f5`).
 
-The current release is not PyPI-eligible. Its runtime and build still reference
-Common's GitHub wheel directly, and runtime references Specs from a Git tag.
-The PyPI name for Specs' subproject is `livingproof-scenario-parameters`; Git
-tag `v2.3.0` packages distribution version `2.2.0`, which is not on PyPI.
-Do not use the tag number as a package version, rewrite immutable assets, or
-publish a placeholder. Release the genuine Specs package, migrate both
-dependencies to public PyPI declarations, and verify new MuJoCo wheel and
-source installs before activating delivery.
+The bot-only protected-main receiver authenticates the supplied same-repository
+`verify.yml` main-push run and its exact attempt. Both native test jobs, test
+publication, release assembly and the required gate must have succeeded. Complete
+job pagination is required. The sender need not have finished its remaining jobs.
+The receiver binds the immutable stable tag to the requested source SHA reachable
+from main, validates release digests, SHA256SUMS and both embedded clean tagged
+provenance records, and refuses direct URL or unavailable registry dependencies.
 
-See [Collaboration Guidelines #27](https://github.com/Living-Proof-Labs/collaboration-guidelines/issues/27).
-Once the PyPI organization has a publisher slot for this repository, register
-`publish-pypi.yml` and the main-only `pypi` environment; use the released,
-immutable shared publication action when ready. A follow-up can have the
-existing trusted release assembly request this receiver on `main` using
-its short-lived `GITHUB_TOKEN` and the `workflow_dispatch` event exception,
-only after publication and verification of the exact release. The eventual
-handoff must account for the sender's verification workflow still running
-after it dispatches: wait a bounded time for GitHub to report that exact run
-successful before staging, without having the sender wait on the receiver.
-This is not a
-manual release step or an automatic `release: published` trigger: the latter
-does not start a new workflow for releases created with the built-in token.
-No sender, workflow permission or existing release behavior changes here.
+Only the original wheel and source archive are staged. Separate clean environments
+install each from public PyPI dependencies, run pip check and installed CLI help,
+and verify the installed version. Original bytes are compared again and handed to
+the publication job by artifact ID and computed checksums. Only that job uses the
+main-only `pypi` environment and OIDC. The shared byte guard immediately precedes
+the direct PyPA publisher. The sender alone has Actions write; no PAT is used.
+
+This draft is not publication proof or publisher registration. Before merging,
+confirm the exact repository / `publish-pypi.yml` / `pypi` Trusted Publisher and
+finish the separately owned dependency migration (#278). Genuine stable Specs
+PyPI availability remains external: no historical backfill, fake pin or metadata
+rewrite is permitted. The existing Common URL and Specs Git requirement safely
+refuse staging until a compatible immutable release uses registry dependencies.
+Tests use benign synthetic package and registry responses, not live uploads.
+
+See [the shared handoff guide](https://github.com/Living-Proof-Labs/collaboration-guidelines/blob/v9.15.0/docs/automatic-pypi-handoff.md).
