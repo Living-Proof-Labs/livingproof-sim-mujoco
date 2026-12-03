@@ -60,3 +60,59 @@ that workflow run. It revalidates the same existing release and rebuilds from it
 exact source; it does not call the writer or draft finalizer. Do not rerun all
 jobs to retry delivery: immutable release assets cannot be replaced. A stale
 revision continues to skip deployment under the existing current-main policy.
+
+## Automatic PyPI delivery (draft rollout)
+
+After protected-main release assembly and the required verification gate succeed,
+`queue-pypi` hands the exact tag and source SHA to `publish-pypi.yml` with the
+built-in token. It does not block required verification, rebuild assets, or claim
+PyPI success. The shared dispatch action is pinned to immutable Guidelines v9.16.0
+(`61a505a45bce05f8b2ff05416040f26d46b27d00`) in `push-attempt` mode.
+The unchanged byte guard remains pinned to v9.15.0.
+
+The bot-only protected-main receiver authenticates the supplied same-repository
+`verify.yml` main-push run and its exact attempt. Both native test jobs, test
+publication, release assembly and the required gate must have succeeded. Complete
+job pagination is required. The sender need not have finished its remaining jobs. The receiver requires an
+explicit originating `release_run_attempt` and reads that attempt endpoint, never
+the latest rerun. The release publication timestamp must fall inside that exact
+assembly job, with assembly beginning no more than 24 hours before preparation.
+Stale releases need a separately reviewed recovery path, not an ancestry bypass.
+The receiver binds the immutable stable tag to the requested source SHA reachable
+from main, validates release digests, SHA256SUMS and both embedded clean tagged
+provenance records, and refuses direct URL or unavailable registry dependencies.
+
+Only the original wheel and source archive are staged. Separate clean environments
+install each from public PyPI dependencies, run pip check and installed CLI help,
+and verify the installed version. Original bytes are compared again and handed to
+the publication job by artifact ID and computed checksums. Only that job uses the
+main-only `pypi` environment and OIDC. The shared byte guard immediately precedes
+the direct PyPA publisher. The sender alone has Actions write; no PAT is used.
+
+This draft is not publication proof or publisher registration. Before merging,
+confirm the exact repository / `publish-pypi.yml` / `pypi` Trusted Publisher and
+finish the separately owned dependency migration (#278). Genuine stable Specs
+PyPI availability remains external: no historical backfill, fake pin or metadata
+rewrite is permitted. The existing Common URL and Specs Git requirement safely
+refuse staging until a compatible immutable release uses registry dependencies.
+Tests use benign synthetic package and registry responses, not live uploads.
+
+See [the shared handoff guide](https://github.com/Living-Proof-Labs/collaboration-guidelines/blob/v9.16.0/docs/automatic-pypi-handoff.md).
+
+### Attempt-bound released sender
+
+The v9.16.0 sender transmits platform `GITHUB_RUN_ATTEMPT`. The required receiver
+input has no default; its run name includes `(release_run_id:release_run_attempt)`
+so deduplication recognizes only the exact originating attempt. Receiver evidence
+always comes from that attempt endpoint, never the latest rerun.
+Exact pending MuJoCo Trusted Publisher registration was independently confirmed.
+Keep this draft until the separately owned #278 registry lock genuinely passes
+and is integrated; a pending registration alone is not publication proof.
+
+The receiver also requires a regular `publish-pypi.yml` file in the exact immutable
+release source tree; a current worktree file cannot enroll a pre-enrollment release.
+An aggregate failed workflow is eligible only when the exact required native,
+test-publication, assembly and verification-gate jobs succeeded at the bound SHA
+and attempt. This keeps an unrelated Pages failure from vetoing Python publication;
+cancelled, timed-out or incomplete required evidence still refuses. Freshness and
+all immutable asset checks remain mandatory.
