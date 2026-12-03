@@ -49,6 +49,14 @@ jobs:
         if: ${{ !cancelled() && hashFiles('artifacts/manual/html/index.html') != '' }}
       - run: task package
       - run: task smoke
+      - name: Build and smoke optional Debian package
+        id: debian
+        continue-on-error: true
+        timeout-minutes: 8
+        run: task smoke:debian
+      - name: Report optional Debian failure
+        if: steps.debian.outcome == 'failure'
+        run: echo "::warning title=Optional Debian package::Debian build or smoke failed; Python verification remains required."
       - name: Publish individual tests in job summary
         if: ${{ !cancelled() }}
         uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a
@@ -73,7 +81,9 @@ jobs:
         if: ${{ always() && hashFiles('dist/**') != '' }}
         with:
           name: mujoco-products-amd64
-          path: dist/
+          path: |
+            dist/
+            !dist/debian-candidate/**
           retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
@@ -322,7 +332,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-boundary.outputs.release-needed == 'true'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.12.0
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.15.0
     with:
       draft-release: true
   assemble:
@@ -351,20 +361,56 @@ jobs:
       - run: task package
       - run: task smoke
       - name: Save versioned OCI-compatible Docker image archive
-        run: docker save "livingproof-sim-mujoco:$VERSION" | gzip -n > dist/runtime-amd64.tar.gz
-      - name: Checksum complete assets
+        shell: bash
         run: |
-          cd dist
-          sha256sum *.whl *.tar.gz *.deb > SHA256SUMS
+          set -euo pipefail
+          archive=$(mktemp dist/.runtime-amd64.XXXXXX)
+          trap 'rm -f -- "$archive"' EXIT
+          image="livingproof-sim-mujoco:$VERSION"
+          tested_id=$(cat artifacts/runtime-image.id)
+          [[ $tested_id =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker save "$image" | gzip -n > "$archive"
+          python3 - "$archive" "$image" "$tested_id" <<'PYTHON'
+          import hashlib
+          import json
+          import sys
+          import tarfile
+
+          with tarfile.open(sys.argv[1], "r:gz") as archive:
+              members = archive.getmembers()
+              manifest = json.load(archive.extractfile("manifest.json"))
+              if len(manifest) != 1 or manifest[0].get("RepoTags") != [sys.argv[2]]:
+                  sys.exit("Saved runtime does not identify the tested image tag")
+              layers = manifest[0].get("Layers")
+              if not isinstance(layers, list) or not layers:
+                  sys.exit("Saved runtime does not name image layers")
+              config = manifest[0]["Config"]
+              for path in [config, *layers]:
+                  matches = [member for member in members if member.name == path]
+                  if len(matches) != 1 or not matches[0].isfile() or not matches[0].size:
+                      sys.exit("Saved runtime has a missing, duplicate or empty image member")
+              with archive.extractfile(config) as stream:
+                  image_id = "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
+              if image_id != sys.argv[3]:
+                  sys.exit("Saved runtime image ID differs from the installed runtime smoke test")
+          PYTHON
+          mv -- "$archive" dist/runtime-amd64.tar.gz
+      - name: Build and smoke optional Debian package
+        id: debian
+        continue-on-error: true
+        timeout-minutes: 8
+        run: task smoke:debian
+      - name: Select and checksum tested assets
+        id: release-assets
+        env:
+          DEBIAN_OUTCOME: ${{ steps.debian.outcome }}
+        run: python3 tools/release_assets.py
       - name: Attach tested assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.12.0
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.15.0
         with:
           tag: ${{ needs.release.outputs.git-tag }}
-          assets: |
-            dist/*.whl
-            dist/*.tar.gz
-            dist/*.deb
-            dist/SHA256SUMS
+          asset-policy: strict
+          assets: ${{ steps.release-assets.outputs.assets }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

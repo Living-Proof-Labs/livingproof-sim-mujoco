@@ -70,7 +70,7 @@ commands:
 ```text
 task: package
 
-Build Python and Debian products
+Build Python distributions and the locked wheelhouse
 
 commands:
  - bash tools/run-task.sh package
@@ -114,7 +114,7 @@ commands:
 ```text
 task: smoke
 
-Test installed wheel, Debian package and runtime image
+Test installed Python wheels and the runtime image
 
 commands:
  - bash tools/smoke.sh
@@ -151,6 +151,18 @@ Refresh generated command and Task references
 
 commands:
  - bash tools/run-task.sh docs:reference
+```
+
+### `task smoke:debian`
+
+```text
+task: smoke:debian
+
+Build and test a Debian 12 amd64 candidate from the prepared wheelhouse
+
+commands:
+ - docker compose run --rm tooling uv run --no-sync python tools/package.py --debian-only
+ - bash tools/smoke.sh debian
 ```
 
 ### `task test:docs`
@@ -241,7 +253,7 @@ commands:
 ```text
 task: package
 
-Build locked wheelhouse, wheel, source archive and amd64 Debian package
+Build the locked wheelhouse, wheel and source archive
 
 env:
   UV_PYTHON_DOWNLOADS: "never"
