@@ -418,8 +418,6 @@ jobs:
           path: artifacts/
           retention-days: 14
           if-no-files-found: error
-  # Draft blocker: pinned shared sender must gain release_run_attempt before activation.
-  # Receiver has no latest-attempt fallback; the current dispatch safely refuses.
   queue-pypi:
     needs: [release, assemble, verification-gate]
     if: >-
@@ -437,10 +435,11 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@75fd9fa12193002657426e4dcd61611e1efa41f5 # v9.15.0
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@61a505a45bce05f8b2ff05416040f26d46b27d00 # v9.16.0
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
+          source-event: push-attempt
   verification-gate:
     name: Repository verification gate
     # Always runs, so a failed or cancelled job still reports this required check.

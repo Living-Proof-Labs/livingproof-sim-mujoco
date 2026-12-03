@@ -66,8 +66,9 @@ revision continues to skip deployment under the existing current-main policy.
 After protected-main release assembly and the required verification gate succeed,
 `queue-pypi` hands the exact tag and source SHA to `publish-pypi.yml` with the
 built-in token. It does not block required verification, rebuild assets, or claim
-PyPI success. The shared dispatch and verification actions are pinned to immutable
-Guidelines v9.15.0 (`75fd9fa12193002657426e4dcd61611e1efa41f5`).
+PyPI success. The shared dispatch action is pinned to immutable Guidelines v9.16.0
+(`61a505a45bce05f8b2ff05416040f26d46b27d00`) in `push-attempt` mode.
+The unchanged byte guard remains pinned to v9.15.0.
 
 The bot-only protected-main receiver authenticates the supplied same-repository
 `verify.yml` main-push run and its exact attempt. Both native test jobs, test
@@ -96,16 +97,14 @@ rewrite is permitted. The existing Common URL and Specs Git requirement safely
 refuse staging until a compatible immutable release uses registry dependencies.
 Tests use benign synthetic package and registry responses, not live uploads.
 
-See [the shared handoff guide](https://github.com/Living-Proof-Labs/collaboration-guidelines/blob/v9.15.0/docs/automatic-pypi-handoff.md).
+See [the shared handoff guide](https://github.com/Living-Proof-Labs/collaboration-guidelines/blob/v9.16.0/docs/automatic-pypi-handoff.md).
 
-### Shared sender contract blocker
+### Attempt-bound released sender
 
-Guidelines v9.15.0's `dispatch-pypi` sends `release_run_id` but not the originating
-attempt. This draft deliberately requires `release_run_attempt` with no default,
-so that sender cannot activate this receiver yet. Do not merge until a separately
-reviewed immutable shared release transmits the platform `GITHUB_RUN_ATTEMPT`,
-includes it in its dispatch identity/deduplication, and tests delayed attempt-1
-handoffs against attempt-2 reruns. Then update the sender pin here and prove the
-complete contract. Do not substitute the API's latest attempt or a caller guess.
-Exact pending MuJoCo Trusted Publisher registration was independently confirmed;
-that registration does not remove this contract or Specs availability blocker.
+The v9.16.0 sender transmits platform `GITHUB_RUN_ATTEMPT`. The required receiver
+input has no default; its run name includes `(release_run_id:release_run_attempt)`
+so deduplication recognizes only the exact originating attempt. Receiver evidence
+always comes from that attempt endpoint, never the latest rerun.
+Exact pending MuJoCo Trusted Publisher registration was independently confirmed.
+Keep this draft until the separately owned #278 registry lock genuinely passes
+and is integrated; a pending registration alone is not publication proof.

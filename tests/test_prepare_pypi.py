@@ -264,10 +264,19 @@ def test_automatic_handoff_keeps_publication_separate_from_required_checks():
     assert sender["continue-on-error"] == "true"
     assert "github.event_name == 'push'" in sender["if"]
     assert "queue-pypi" not in verify["jobs"]["verification-gate"]["needs"]
+    assert workflow["run-name"].strip() == (
+        "PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }} "
+        "(${{ inputs.release_run_id }}:${{ inputs.release_run_attempt }})"
+    )
+    assert sender["steps"][0]["uses"] == (
+        "Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@"
+        "61a505a45bce05f8b2ff05416040f26d46b27d00"
+    )
     assert len(sender["steps"]) == 1
     assert sender["steps"][0]["with"] == {
         "tag": "${{ needs.release.outputs.git-tag }}",
         "source-sha": "${{ github.sha }}",
+        "source-event": "push-attempt",
     }
 
 

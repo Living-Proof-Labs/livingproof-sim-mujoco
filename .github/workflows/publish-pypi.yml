@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Publish tested MuJoCo distributions to PyPI
-run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
+run-name: >-
+  PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
+  (${{ inputs.release_run_id }}:${{ inputs.release_run_attempt }})
 on:
   workflow_dispatch:
     inputs:
