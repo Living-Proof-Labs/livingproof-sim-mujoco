@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 import json
 from pathlib import Path
@@ -235,6 +236,7 @@ def test_automatic_handoff_keeps_publication_separate_from_required_checks():
         "release_tag",
         "source_sha",
         "release_run_id",
+        "release_run_attempt",
     }
     assert set(workflow["jobs"]) == {"prepare", "publish"}
     for job in workflow["jobs"].values():
@@ -274,6 +276,7 @@ def handoff(revision):
     run = record["workflow_runs"][0]
     run.update(id=42, run_attempt=2, status="in_progress", conclusion=None)
     record["release_run_id"] = 42
+    record["release_run_attempt"] = 2
     record["jobs"] = [
         dict(
             name=name,
@@ -405,7 +408,15 @@ def test_real_prepare_cli_stages_exact_benign_fixture_bytes(tmp_path, checkout, 
     record = tmp_path / "release.json"
     verification = tmp_path / "verification.json"
     record.write_text(json.dumps(release))
-    verification.write_text(json.dumps(handoff(revision)))
+    proof = handoff(revision)
+    now = datetime.now(timezone.utc)
+    release["published_at"] = (now - timedelta(minutes=2)).isoformat()
+    record.write_text(json.dumps(release))
+    proof["jobs"][3].update(
+        started_at=(now - timedelta(minutes=3)).isoformat(),
+        completed_at=(now - timedelta(minutes=1)).isoformat(),
+    )
+    verification.write_text(json.dumps(proof))
     # Synthetic registry response only: no claim that these fixture projects were published.
     response = json.dumps(
         {"releases": {"2.2.0": [{"yanked": False}], "1.27.0": [{"yanked": False}]}}
@@ -440,3 +451,60 @@ def test_completed_sender_cannot_bypass_exact_attempt_job_checks(checkout):
     record["jobs"][3]["run_attempt"] = 1
     with pytest.raises(ValueError):
         validate_verification_run(record, revision)
+
+
+@pytest.mark.parametrize("attempt", [None, 1, "2", 0])
+def test_delayed_attempt_one_cannot_use_attempt_two(checkout, attempt):
+    from prepare_pypi import validate_verification_run
+
+    _, revision = checkout
+    proof = handoff(revision)  # Authenticated API describes attempt 2.
+    proof["release_run_attempt"] = attempt
+    with pytest.raises(ValueError):
+        validate_verification_run(proof, revision)
+
+
+@pytest.mark.parametrize("mode", ["valid", "historical", "previous-assembly", "future", "missing"])
+def test_bounded_release_freshness(mode):
+    from prepare_pypi import validate_handoff_freshness
+
+    now = datetime(2026, 12, 3, 12, tzinfo=timezone.utc)
+    start = now - timedelta(minutes=3)
+    end = now - timedelta(minutes=1)
+    published = now - timedelta(minutes=2)
+    if mode == "historical":
+        start -= timedelta(days=2)
+        end -= timedelta(days=2)
+        published -= timedelta(days=2)
+    elif mode == "previous-assembly":
+        published -= timedelta(hours=1)
+    elif mode == "future":
+        end += timedelta(hours=1)
+    proof = {
+        "jobs": [
+            {"name": "assemble", "started_at": start.isoformat(), "completed_at": end.isoformat()}
+        ]
+    }
+    if mode == "missing":
+        del proof["jobs"][0]["started_at"]
+    record = {"published_at": published.isoformat()}
+    if mode == "valid":
+        validate_handoff_freshness(record, proof, now)
+    else:
+        with pytest.raises(ValueError):
+            validate_handoff_freshness(record, proof, now)
+
+
+def test_receiver_fetches_explicit_attempt_without_latest_run_fallback():
+    import yaml
+
+    workflow = yaml.load(
+        (TOOLS.parent / ".github/workflows/publish-pypi.yml").read_text(), Loader=yaml.BaseLoader
+    )
+    attempt = workflow["on"]["workflow_dispatch"]["inputs"]["release_run_attempt"]
+    assert attempt == {"required": "true", "type": "string"}
+    command = next(step["run"] for step in workflow["jobs"]["prepare"]["steps"] if "run" in step)
+    assert 'attempt="$RELEASE_RUN_ATTEMPT"' in command
+    assert 'actions/runs/$RELEASE_RUN_ID/attempts/$attempt"' in command
+    assert 'actions/runs/$RELEASE_RUN_ID"' not in command
+    assert "'release_run_attempt': int(sys.argv[3])" in command

@@ -72,7 +72,11 @@ Guidelines v9.15.0 (`75fd9fa12193002657426e4dcd61611e1efa41f5`).
 The bot-only protected-main receiver authenticates the supplied same-repository
 `verify.yml` main-push run and its exact attempt. Both native test jobs, test
 publication, release assembly and the required gate must have succeeded. Complete
-job pagination is required. The sender need not have finished its remaining jobs.
+job pagination is required. The sender need not have finished its remaining jobs. The receiver requires an
+explicit originating `release_run_attempt` and reads that attempt endpoint, never
+the latest rerun. The release publication timestamp must fall inside that exact
+assembly job, with assembly beginning no more than 24 hours before preparation.
+Stale releases need a separately reviewed recovery path, not an ancestry bypass.
 The receiver binds the immutable stable tag to the requested source SHA reachable
 from main, validates release digests, SHA256SUMS and both embedded clean tagged
 provenance records, and refuses direct URL or unavailable registry dependencies.
@@ -93,3 +97,15 @@ refuse staging until a compatible immutable release uses registry dependencies.
 Tests use benign synthetic package and registry responses, not live uploads.
 
 See [the shared handoff guide](https://github.com/Living-Proof-Labs/collaboration-guidelines/blob/v9.15.0/docs/automatic-pypi-handoff.md).
+
+### Shared sender contract blocker
+
+Guidelines v9.15.0's `dispatch-pypi` sends `release_run_id` but not the originating
+attempt. This draft deliberately requires `release_run_attempt` with no default,
+so that sender cannot activate this receiver yet. Do not merge until a separately
+reviewed immutable shared release transmits the platform `GITHUB_RUN_ATTEMPT`,
+includes it in its dispatch identity/deduplication, and tests delayed attempt-1
+handoffs against attempt-2 reruns. Then update the sender pin here and prove the
+complete contract. Do not substitute the API's latest attempt or a caller guess.
+Exact pending MuJoCo Trusted Publisher registration was independently confirmed;
+that registration does not remove this contract or Specs availability blocker.

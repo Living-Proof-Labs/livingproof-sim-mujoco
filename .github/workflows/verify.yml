@@ -418,6 +418,8 @@ jobs:
           path: artifacts/
           retention-days: 14
           if-no-files-found: error
+  # Draft blocker: pinned shared sender must gain release_run_attempt before activation.
+  # Receiver has no latest-attempt fallback; the current dispatch safely refuses.
   queue-pypi:
     needs: [release, assemble, verification-gate]
     if: >-

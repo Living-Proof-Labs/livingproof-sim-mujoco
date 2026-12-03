@@ -2,6 +2,7 @@
 """Check an immutable release and stage only its original Python distributions."""
 
 import argparse
+from datetime import datetime, timedelta, timezone
 from contextlib import closing
 from email.parser import BytesParser
 import hashlib
@@ -37,7 +38,9 @@ def handoff_jobs_match(response, run):
         or run.get("id") != expected
         or run.get("status") not in {"in_progress", "completed"}
         or run.get("conclusion") not in {None, "success"}
-        or not isinstance(run.get("run_attempt"), int)
+        or type(response.get("release_run_attempt")) is not int
+        or response["release_run_attempt"] < 1
+        or run.get("run_attempt") != response["release_run_attempt"]
     ):
         return False
     for name in (
@@ -79,6 +82,26 @@ def validate_verification_run(response, revision):
         ):
             return
     raise ValueError(f"No successful verify.yml main push for {revision}")
+
+
+def validate_handoff_freshness(record, verification, now=None):
+    """No historical replay: this exact attempt must have just published the release."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        assemble = next(job for job in verification["jobs"] if job["name"] == "assemble")
+
+        def stamp(value):
+            result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if result.tzinfo is None:
+                raise ValueError("Missing timestamp timezone")
+            return result
+
+        published = stamp(record["published_at"])
+        start, end = stamp(assemble["started_at"]), stamp(assemble["completed_at"])
+        if not (now - timedelta(hours=24) <= start <= published <= end <= now):
+            raise ValueError("Release is historical or outside this assembly attempt")
+    except (KeyError, TypeError, StopIteration, AttributeError) as error:
+        raise ValueError("Missing exact release freshness evidence") from error
 
 
 def authenticated_assets(record, assets, version):
@@ -220,6 +243,8 @@ def prepare(record, verification, root, assets, output, tag, revision, lookup=pu
     version = tag.removeprefix("v")
     validate_release(record, version, tag, revision, root)
     validate_verification_run(verification, revision)
+    if "release_run_id" in verification:
+        validate_handoff_freshness(record, verification)
     wheel, sdist = authenticated_assets(record, assets, version)
     validate_dependencies(distribution_requirements(wheel, sdist, version, revision), lookup)
     output.mkdir()

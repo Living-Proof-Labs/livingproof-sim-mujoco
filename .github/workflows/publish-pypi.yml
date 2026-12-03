@@ -13,6 +13,9 @@ on:
       release_run_id:
         required: true
         type: string
+      release_run_attempt:
+        required: true
+        type: string
 permissions: {}
 concurrency:
   group: mujoco-pypi-${{ inputs.source_sha }}
@@ -42,6 +45,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+          RELEASE_RUN_ATTEMPT: ${{ inputs.release_run_attempt }}
         shell: bash
         run: |
           set -euo pipefail
@@ -49,7 +53,7 @@ jobs:
             echo 'Expected an exact stable release tag: vMAJOR.MINOR.PATCH' >&2
             exit 1
           }
-          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$RELEASE_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$RELEASE_RUN_ID" =~ ^[1-9][0-9]*$ && "$RELEASE_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
           version=${RELEASE_TAG#v}
           ref="refs/tags/$RELEASE_TAG"
           revision=$(git rev-parse --verify "$ref^{commit}")
@@ -59,10 +63,10 @@ jobs:
           mkdir "$root"
           git worktree add --detach "$root/source" "$revision"
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$root/release.json"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN_ID" > "$root/run.json"
-          attempt=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run_attempt"])' "$root/run.json")
+          attempt="$RELEASE_RUN_ATTEMPT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN_ID/attempts/$attempt" > "$root/run.json"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN_ID/attempts/$attempt/jobs?per_page=100" > "$root/jobs.json"
-          python3 - "$root" "$RELEASE_RUN_ID" <<'PYTHON'
+          python3 - "$root" "$RELEASE_RUN_ID" "$attempt" <<'PYTHON'
           import json, pathlib, sys
           root = pathlib.Path(sys.argv[1])
           pages = json.loads((root / 'jobs.json').read_text())
@@ -70,7 +74,8 @@ jobs:
           if not pages or len(jobs) != pages[0]['total_count']:
               raise SystemExit('Incomplete release job listing')
           record = {'workflow_runs': [json.loads((root / 'run.json').read_text())],
-                    'jobs': jobs, 'release_run_id': int(sys.argv[2])}
+                    'jobs': jobs, 'release_run_id': int(sys.argv[2]),
+                    'release_run_attempt': int(sys.argv[3])}
           (root / 'verification.json').write_text(json.dumps(record))
           PYTHON
           mkdir "$root/assets"
