@@ -56,7 +56,7 @@ tasks:
       - task: check
       - task: test
   package:
-    desc: Build locked wheelhouse, wheel, source archive and amd64 Debian package
+    desc: Build the locked wheelhouse, wheel and source archive
     cmds: [uv run --no-sync python tools/package.py]
   docs:
     desc: Build Markdown manual with installed-wheel help and scenario results

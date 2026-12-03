@@ -9,7 +9,8 @@ description = "Bounded native MuJoCo model loading and headless physics stepping
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
-dependencies = ["mujoco==3.17.0", "onnxruntime==1.31.1", "numpy>=2.4.6,<3", "jsonschema==4.26.0", "livingproof-common==1.0.56", "livingproof-scenario-parameters==3.2.0"]
+# Draft: pin the first verified eligible Specs version and regenerate uv.lock before merging.
+dependencies = ["mujoco==3.17.0", "onnxruntime==1.31.1", "numpy>=2.4.6,<3", "jsonschema==4.26.0", "livingproof-common==1.0.56", "livingproof-scenario-parameters"]
 
 [project.optional-dependencies]
 # TorchScript policies (for example unitree_rl_gym motion.pt), CPU wheels
@@ -72,9 +73,9 @@ explicit = true
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
-livingproof-unitree-g1 = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-g1", tag = "v2.4.14" }
+livingproof-unitree-g1 = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-g1", tag = "v2.4.15" }
 livingproof-unitree-go1 = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-go1", tag = "v2.3.43" }
-livingproof-booster-t1 = { git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1", tag = "v2.3.43" }
+livingproof-booster-t1 = { git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1", tag = "v2.3.45" }
 
 # The robot packages' own sources pin this project to v2.0.3. These tests run
 # against this checkout, so that pin is not part of their metadata here.
