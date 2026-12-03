@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Build offline products using hash-checked wheels from the committed lock."""
 
+import argparse
 import csv
 import gzip
 import hashlib
@@ -45,12 +46,7 @@ def separate_vcs(requirements: Path) -> list[str]:
     return urls
 
 
-def main():
-    if sys.version_info[:2] != (3, 11) or platform.machine() != "x86_64":
-        raise SystemExit(
-            "Debian packaging is verified only with Python 3.11 on Linux amd64. Use task package in Docker."
-        )
-    out = Path("dist")
+def build_python(out: Path):
     if out.exists():
         shutil.rmtree(out)
     out.mkdir()
@@ -65,7 +61,6 @@ def main():
         "--junitxml=artifacts/package-metadata.xml",
         env={**os.environ, "TEST_WHEEL": str(wheel.resolve())},
     )
-    package_version = wheel.name.split("-")[1]
     run(
         "uv",
         "export",
@@ -129,6 +124,37 @@ def main():
         str(test_wheels),
     )
     shutil.copy2(wheel, wheelhouse)
+    with (out / "wheelhouse.tar.gz").open("wb") as raw:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=315532800) as compressed:
+            with tarfile.open(fileobj=compressed, mode="w") as archive:
+                for path in sorted(wheelhouse.iterdir()):
+                    info = archive.gettarinfo(str(path), arcname="wheelhouse/" + path.name)
+                    info.mtime = 315532800
+                    info.uid = info.gid = 0
+                    info.uname = info.gname = ""
+                    with path.open("rb") as source:
+                        archive.addfile(info, source)
+    (out / "SHA256SUMS").write_text(
+        "".join(
+            f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
+            for p in sorted(out.iterdir())
+            if p.is_file() and not p.name.startswith(".")
+        )
+    )
+
+
+def build_debian(out: Path):
+    wheels = sorted(out.glob("*.whl"))
+    wheelhouse = out / "wheelhouse"
+    if len(wheels) != 1 or not (wheelhouse / wheels[0].name).is_file():
+        raise SystemExit(
+            "Build the locked Python wheelhouse with task package before Debian packaging."
+        )
+    package_version = wheels[0].name.split("-")[1]
+    candidate = out / "debian-candidate"
+    if candidate.exists():
+        shutil.rmtree(candidate)
+    candidate.mkdir()
     with tempfile.TemporaryDirectory() as temporary:
         stage = Path(temporary)
         stage.chmod(0o755)
@@ -188,26 +214,28 @@ def main():
             "--root-owner-group",
             "--build",
             str(stage),
-            str(out / f"livingproof-sim-mujoco_{deb_version}_amd64.deb"),
+            str(candidate / f"livingproof-sim-mujoco_{deb_version}_amd64.deb"),
             env={**os.environ, "SOURCE_DATE_EPOCH": str(epoch)},
         )
-    with (out / "wheelhouse.tar.gz").open("wb") as raw:
-        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=315532800) as compressed:
-            with tarfile.open(fileobj=compressed, mode="w") as archive:
-                for path in sorted(wheelhouse.iterdir()):
-                    info = archive.gettarinfo(str(path), arcname="wheelhouse/" + path.name)
-                    info.mtime = 315532800
-                    info.uid = info.gid = 0
-                    info.uname = info.gname = ""
-                    with path.open("rb") as source:
-                        archive.addfile(info, source)
-    (out / "SHA256SUMS").write_text(
-        "".join(
-            f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n"
-            for p in sorted(out.iterdir())
-            if p.is_file() and not p.name.startswith(".")
-        )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--debian-only",
+        action="store_true",
+        help="Build a Debian candidate from the existing wheelhouse",
     )
+    args = parser.parse_args()
+    if sys.version_info[:2] != (3, 11) or platform.machine() != "x86_64":
+        raise SystemExit(
+            "Release packaging requires Python 3.11 on Linux amd64. Use task package in Docker."
+        )
+    out = Path("dist")
+    if args.debian_only:
+        build_debian(out)
+    else:
+        build_python(out)
 
 
 if __name__ == "__main__":

@@ -21,15 +21,24 @@ tasks:
     desc: Check and test in the development environment
     cmds: [bash tools/run-task.sh verify]
   package:
-    desc: Build Python and Debian products
+    desc: Build Python distributions and the locked wheelhouse
     cmds: [bash tools/run-task.sh package]
   smoke:
     preconditions:
       - sh: command -v docker
         msg: 'This host product task requires Docker. Run it on a Docker host; inside the container use task verify or task package.'
-    desc: Test installed wheel, Debian package and runtime image
+    desc: Test installed Python wheels and the runtime image
     platforms: [linux]
     cmds: [bash tools/smoke.sh]
+  smoke:debian:
+    desc: Build and test a Debian 12 amd64 candidate from the prepared wheelhouse
+    preconditions:
+      - sh: command -v docker
+        msg: 'This host product task requires Docker. Run task package before task smoke:debian.'
+    platforms: [linux]
+    cmds:
+      - docker compose run --rm tooling uv run --no-sync python tools/package.py --debian-only
+      - bash tools/smoke.sh debian
   image:
     preconditions:
       - sh: command -v docker
