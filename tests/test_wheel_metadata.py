@@ -67,7 +67,9 @@ def test_built_wheel_requires_a_numpy_range_robot_repos_can_resolve(metadata):
 def test_specs_runtime_requirement_uses_the_registry(metadata):
     project = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text())
     dependencies = map(Requirement, project["project"]["dependencies"])
-    (declared,) = [value for value in dependencies if value.name == "livingproof-scenario-parameters"]
+    (declared,) = [
+        value for value in dependencies if value.name == "livingproof-scenario-parameters"
+    ]
     requirements = map(Requirement, metadata.get_all("Requires-Dist"))
     (specs,) = [value for value in requirements if value.name == declared.name]
     assert specs == declared
