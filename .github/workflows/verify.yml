@@ -361,7 +361,32 @@ jobs:
       - run: task package
       - run: task smoke
       - name: Save versioned OCI-compatible Docker image archive
-        run: docker save "livingproof-sim-mujoco:$VERSION" | gzip -n > dist/runtime-amd64.tar.gz
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=$(mktemp dist/.runtime-amd64.XXXXXX)
+          trap 'rm -f -- "$archive"' EXIT
+          image="livingproof-sim-mujoco:$VERSION"
+          docker save "$image" | gzip -n > "$archive"
+          python3 - "$archive" "$image" <<'PYTHON'
+          import json
+          import sys
+          import tarfile
+
+          with tarfile.open(sys.argv[1], "r:gz") as archive:
+              members = archive.getmembers()
+              manifest = json.load(archive.extractfile("manifest.json"))
+              if len(manifest) != 1 or manifest[0].get("RepoTags") != [sys.argv[2]]:
+                  sys.exit("Saved runtime does not identify the tested image tag")
+              layers = manifest[0].get("Layers")
+              if not isinstance(layers, list) or not layers:
+                  sys.exit("Saved runtime does not name image layers")
+              for path in [manifest[0]["Config"], *layers]:
+                  matches = [member for member in members if member.name == path]
+                  if len(matches) != 1 or not matches[0].isfile() or not matches[0].size:
+                      sys.exit("Saved runtime has a missing, duplicate or empty image member")
+          PYTHON
+          mv -- "$archive" dist/runtime-amd64.tar.gz
       - name: Build and smoke optional Debian package
         id: debian
         continue-on-error: true

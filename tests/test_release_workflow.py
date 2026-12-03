@@ -49,6 +49,59 @@ def test_only_debian_step_is_allowed_to_fail_and_required_checks_still_run():
     assert '"$evidence/candidate.sha256"' in optional_smoke
 
 
+def test_saved_runtime_excludes_partial_pipe_and_wrong_image(tmp_path):
+    import io
+    import json
+    import os
+    import subprocess
+    import tarfile
+
+    step = next(
+        item
+        for item in _workflow_jobs()["assemble"]["steps"]
+        if item.get("name") == "Save versioned OCI-compatible Docker image archive"
+    )
+    assert step["shell"] == "bash"
+    output = tmp_path / "dist/runtime-amd64.tar.gz"
+    output.parent.mkdir()
+    docker = tmp_path / "docker"
+    docker.write_text('#!/bin/bash\ncat "$DOCKER_FIXTURE"\nexit "$DOCKER_RESULT"\n')
+    docker.chmod(0o755)
+    fixture = tmp_path / "raw.tar"
+    for status, tag, layers, expected in [
+        (42, "livingproof-sim-mujoco:1.2.3", True, False),
+        (0, "livingproof-sim-mujoco:1.2.2", True, False),
+        (0, "livingproof-sim-mujoco:1.2.3", False, False),
+        (0, "livingproof-sim-mujoco:1.2.3", True, True),
+    ]:
+        manifest = json.dumps(
+            [{"Config": "config", "Layers": ["layer"], "RepoTags": [tag]}]
+        ).encode()
+        with tarfile.open(fixture, "w") as archive:
+            members = [("manifest.json", manifest), ("config", b"{}")]
+            if layers:
+                members.append(("layer", b"data"))
+            for name, content in members:
+                info = tarfile.TarInfo(name)
+                info.size = len(content)
+                archive.addfile(info, io.BytesIO(content))
+        result = subprocess.run(
+            ["bash", "-c", step["run"]],
+            cwd=tmp_path,
+            env={
+                **os.environ,
+                "PATH": f"{tmp_path}:{os.environ['PATH']}",
+                "VERSION": "1.2.3",
+                "DOCKER_FIXTURE": str(fixture),
+                "DOCKER_RESULT": str(status),
+            },
+            capture_output=True,
+        )
+        assert (result.returncode == 0) == expected, result.stderr
+        assert output.exists() == expected
+        assert list(output.parent.iterdir()) == ([output] if expected else [])
+
+
 def test_release_assets_executes_with_and_without_verified_debian(tmp_path):
     import hashlib
     import os
