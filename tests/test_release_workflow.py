@@ -49,7 +49,18 @@ def test_only_debian_step_is_allowed_to_fail_and_required_checks_still_run():
     assert '"$evidence/candidate.sha256"' in optional_smoke
 
 
+def test_runtime_smoke_uses_the_same_recorded_image_for_execution_and_signal():
+    smoke = (ROOT / "tools/smoke.sh").read_text()
+    build = smoke.index("--target runtime --build-arg")
+    inspect = smoke.index("docker image inspect", build)
+    receipt = smoke.index("> artifacts/runtime-image.id", inspect)
+    physics = smoke.index('--entrypoint python "$runtime_id"', receipt)
+    signal = smoke.index('docker run -d --network none "$runtime_id"', physics)
+    assert build < inspect < receipt < physics < signal
+
+
 def test_saved_runtime_excludes_partial_pipe_and_wrong_image(tmp_path):
+    import hashlib
     import io
     import json
     import os
@@ -68,17 +79,22 @@ def test_saved_runtime_excludes_partial_pipe_and_wrong_image(tmp_path):
     docker.write_text('#!/bin/bash\ncat "$DOCKER_FIXTURE"\nexit "$DOCKER_RESULT"\n')
     docker.chmod(0o755)
     fixture = tmp_path / "raw.tar"
-    for status, tag, layers, expected in [
-        (42, "livingproof-sim-mujoco:1.2.3", True, False),
-        (0, "livingproof-sim-mujoco:1.2.2", True, False),
-        (0, "livingproof-sim-mujoco:1.2.3", False, False),
-        (0, "livingproof-sim-mujoco:1.2.3", True, True),
+    tested_config = b'{"architecture":"amd64"}'
+    identity = tmp_path / "artifacts/runtime-image.id"
+    identity.parent.mkdir()
+    identity.write_text(f"sha256:{hashlib.sha256(tested_config).hexdigest()}\n")
+    for status, tag, config, layers, expected in [
+        (42, "livingproof-sim-mujoco:1.2.3", tested_config, True, False),
+        (0, "livingproof-sim-mujoco:1.2.2", tested_config, True, False),
+        (0, "livingproof-sim-mujoco:1.2.3", tested_config, False, False),
+        (0, "livingproof-sim-mujoco:1.2.3", b'{"architecture":"arm64"}', True, False),
+        (0, "livingproof-sim-mujoco:1.2.3", tested_config, True, True),
     ]:
         manifest = json.dumps(
             [{"Config": "config", "Layers": ["layer"], "RepoTags": [tag]}]
         ).encode()
         with tarfile.open(fixture, "w") as archive:
-            members = [("manifest.json", manifest), ("config", b"{}")]
+            members = [("manifest.json", manifest), ("config", config)]
             if layers:
                 members.append(("layer", b"data"))
             for name, content in members:

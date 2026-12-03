@@ -26,10 +26,14 @@ fi
 [[ ${1:-python} == python ]]
 bash tools/smoke-media.sh
 # Python wheel install has no access to the source checkout or network.
-"${build[@]}" --target runtime --build-arg VERSION="${VERSION:-0.0.0}" -t "livingproof-sim-mujoco:${VERSION:-0.0.0}" .
-docker run --rm --network none --entrypoint python "livingproof-sim-mujoco:${VERSION:-0.0.0}" -c 'import json,subprocess; d=json.loads(subprocess.check_output(["livingproof-sim-mujoco","--steps","100"])); assert d["steps"]==100 and d["final_qpos"][2]<d["initial_qpos"][2]; assert d["identity"]["provenance"]=="recorded-build"; print(json.dumps(d))' > artifacts/runtime.json
+runtime="livingproof-sim-mujoco:${VERSION:-0.0.0}"
+"${build[@]}" --target runtime --build-arg VERSION="${VERSION:-0.0.0}" -t "$runtime" .
+runtime_id=$(docker image inspect --format '{{.Id}}' "$runtime")
+[[ $runtime_id =~ ^sha256:[0-9a-f]{64}$ ]]
+printf '%s\n' "$runtime_id" > artifacts/runtime-image.id
+docker run --rm --network none --entrypoint python "$runtime_id" -c 'import json,subprocess; d=json.loads(subprocess.check_output(["livingproof-sim-mujoco","--steps","100"])); assert d["steps"]==100 and d["final_qpos"][2]<d["initial_qpos"][2]; assert d["identity"]["provenance"]=="recorded-build"; print(json.dumps(d))' > artifacts/runtime.json
 # Verify that Docker stop reaches the command running as PID 1.
-cid=$(docker run -d --network none "livingproof-sim-mujoco:${VERSION:-0.0.0}" --steps 1000000000 --timeout 30)
+cid=$(docker run -d --network none "$runtime_id" --steps 1000000000 --timeout 30)
 trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
 for attempt in {1..100}; do
     if docker logs "$cid" 2>&1 | grep -q 'model loaded'; then break; fi
