@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_release_publishes_itself_after_the_tested_assets_are_attached():
     workflow = (ROOT / ".github/workflows/verify.yml").read_text()
-    checksums = workflow.index("sha256sum *.whl *.tar.gz *.deb > SHA256SUMS")
+    checksums = workflow.index("run: python3 tools/release_assets.py")
     publish = workflow.index(
         "Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@"
     )
@@ -14,7 +14,7 @@ def test_release_publishes_itself_after_the_tested_assets_are_attached():
     assert "if: needs.release.outputs.draft-created == 'true'" in workflow
 
 
-def test_every_release_upload_replaces_assets_so_a_rerun_still_publishes():
+def test_release_uses_only_the_reviewed_asset_selection_and_strict_publisher():
     assemble = _workflow_jobs()["assemble"]
     publish_steps = [
         step
@@ -24,12 +24,89 @@ def test_every_release_upload_replaces_assets_so_a_rerun_still_publishes():
         )
     ]
     assert len(publish_steps) == 1
-    assert publish_steps[0]["with"]["assets"].split() == [
-        "dist/*.whl",
-        "dist/*.tar.gz",
-        "dist/*.deb",
-        "dist/SHA256SUMS",
+    assert publish_steps[0]["with"]["assets"] == "${{ steps.release-assets.outputs.assets }}"
+    assert publish_steps[0]["with"]["asset-policy"] == "strict"
+
+
+def test_only_debian_step_is_allowed_to_fail_and_required_checks_still_run():
+    jobs = _workflow_jobs()
+    for name in ("verify", "assemble"):
+        steps = jobs[name]["steps"]
+        package = next(step for step in steps if step.get("run") == "task package")
+        smoke = next(step for step in steps if step.get("run") == "task smoke")
+        debian = next(step for step in steps if step.get("id") == "debian")
+        assert steps.index(package) < steps.index(smoke) < steps.index(debian)
+        assert not package.get("continue-on-error") and not smoke.get("continue-on-error")
+        assert debian["continue-on-error"] is True
+        assert debian["run"] == "task smoke:debian"
+    select = next(step for step in jobs["assemble"]["steps"] if step.get("id") == "release-assets")
+    assert select["env"]["DEBIAN_OUTCOME"] == "${{ steps.debian.outcome }}"
+    task = (ROOT / "Taskfile.yml").read_text()
+    assert "python tools/package.py --debian-only" in task
+    optional_smoke = (ROOT / "tools/smoke.sh").read_text().split("exit 0")[0]
+    assert "evidence=artifacts/debian" in optional_smoke
+    assert "--junitxml=/reports/tests.xml" in optional_smoke
+    assert '"$evidence/candidate.sha256"' in optional_smoke
+
+
+def test_release_assets_executes_with_and_without_verified_debian(tmp_path):
+    import hashlib
+    import os
+    import subprocess
+    import sys
+
+    dist = tmp_path / "dist"
+    stage = dist / "debian-candidate"
+    stage.mkdir(parents=True)
+    names = [
+        "livingproof_sim_mujoco-1.2.3-py3-none-any.whl",
+        "livingproof_sim_mujoco-1.2.3.tar.gz",
+        "wheelhouse.tar.gz",
+        "runtime-amd64.tar.gz",
     ]
+    for name in names:
+        (dist / name).write_bytes(b"required")
+    candidate = stage / "livingproof-sim-mujoco_1.2.3_amd64.deb"
+    candidate.write_bytes(b"candidate")
+    receipt = tmp_path / "artifacts/debian/candidate.sha256"
+    receipt.parent.mkdir(parents=True)
+    output = tmp_path / "outputs"
+
+    def run(outcome):
+        output.unlink(missing_ok=True)
+        return subprocess.run(
+            [sys.executable, str(ROOT / "tools/release_assets.py")],
+            cwd=tmp_path,
+            env={**os.environ, "DEBIAN_OUTCOME": outcome, "GITHUB_OUTPUT": str(output)},
+            capture_output=True,
+            text=True,
+        )
+
+    for outcome, proof, expected in [
+        ("failure", True, False),  # old proof must not override the current step outcome
+        ("success", False, False),
+        ("success", True, True),
+    ]:
+        receipt.unlink(missing_ok=True)
+        if proof:
+            receipt.write_text(
+                f"{hashlib.sha256(candidate.read_bytes()).hexdigest()}  {candidate.relative_to(tmp_path)}\n"
+            )
+        result = run(outcome)
+        assert result.returncode == 0, result.stderr
+        expected_names = [*names, *([candidate.name] if expected else [])]
+        hashes = (dist / "SHA256SUMS").read_text()
+        assert sorted(line.split()[1] for line in hashes.splitlines()) == sorted(expected_names)
+        assert (candidate.name in output.read_text()) == expected
+        assert ("::warning" in result.stdout) != expected
+    candidate.write_bytes(b"not those tested bytes")
+    assert "::warning" in run("success").stdout
+    assert candidate.name not in (dist / "SHA256SUMS").read_text()
+    (dist / "runtime-amd64.tar.gz").unlink()
+    result = run("failure")
+    assert result.returncode != 0
+    assert "required release product" in result.stderr
+    assert not output.exists()
 
 
 def test_publish_tests_reads_only_this_run_attempt_evidence():

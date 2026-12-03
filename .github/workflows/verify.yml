@@ -49,6 +49,14 @@ jobs:
         if: ${{ !cancelled() && hashFiles('artifacts/manual/html/index.html') != '' }}
       - run: task package
       - run: task smoke
+      - name: Build and smoke optional Debian package
+        id: debian
+        continue-on-error: true
+        timeout-minutes: 8
+        run: task smoke:debian
+      - name: Report optional Debian failure
+        if: steps.debian.outcome == 'failure'
+        run: echo "::warning title=Optional Debian package::Debian build or smoke failed; Python verification remains required."
       - name: Publish individual tests in job summary
         if: ${{ !cancelled() }}
         uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a
@@ -73,7 +81,9 @@ jobs:
         if: ${{ always() && hashFiles('dist/**') != '' }}
         with:
           name: mujoco-products-amd64
-          path: dist/
+          path: |
+            dist/
+            !dist/debian-candidate/**
           retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
@@ -352,19 +362,22 @@ jobs:
       - run: task smoke
       - name: Save versioned OCI-compatible Docker image archive
         run: docker save "livingproof-sim-mujoco:$VERSION" | gzip -n > dist/runtime-amd64.tar.gz
-      - name: Checksum complete assets
-        run: |
-          cd dist
-          sha256sum *.whl *.tar.gz *.deb > SHA256SUMS
+      - name: Build and smoke optional Debian package
+        id: debian
+        continue-on-error: true
+        timeout-minutes: 8
+        run: task smoke:debian
+      - name: Select and checksum tested assets
+        id: release-assets
+        env:
+          DEBIAN_OUTCOME: ${{ steps.debian.outcome }}
+        run: python3 tools/release_assets.py
       - name: Attach tested assets, publish draft release, and verify public downloads
         uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.15.0
         with:
           tag: ${{ needs.release.outputs.git-tag }}
-          assets: |
-            dist/*.whl
-            dist/*.tar.gz
-            dist/*.deb
-            dist/SHA256SUMS
+          asset-policy: strict
+          assets: ${{ steps.release-assets.outputs.assets }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
