@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 # Draft: pin the first verified eligible Specs version and regenerate uv.lock before merging.
-dependencies = ["mujoco==3.17.0", "onnxruntime==1.31.1", "numpy>=2.4.6,<3", "jsonschema==4.26.0", "livingproof-common==1.0.71", "livingproof-scenario-parameters==3.3.4"]
+dependencies = ["mujoco==3.17.0", "onnxruntime==1.31.1", "numpy>=2.4.6,<3", "jsonschema==4.26.0", "livingproof-common==1.0.71", "livingproof-scenario-parameters==3.3.8"]
 
 [project.optional-dependencies]
 # TorchScript policies (for example unitree_rl_gym motion.pt), CPU wheels
