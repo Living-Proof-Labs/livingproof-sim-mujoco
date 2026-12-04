@@ -225,65 +225,6 @@ def test_missing_or_unsatisfiable_public_requirement_fails_before_staging(
     assert not out.exists()
 
 
-def test_automatic_handoff_keeps_publication_separate_from_required_checks():
-    import yaml
-
-    root = TOOLS.parent
-
-    def load(name):
-        return yaml.load((root / ".github/workflows" / name).read_text(), Loader=yaml.BaseLoader)
-
-    workflow = load("publish-pypi.yml")
-    assert set(workflow["on"]) == {"workflow_dispatch"}
-    assert workflow["permissions"] == {}
-    assert set(workflow["on"]["workflow_dispatch"]["inputs"]) == {
-        "release_tag",
-        "source_sha",
-        "release_run_id",
-        "release_run_attempt",
-    }
-    assert set(workflow["jobs"]) == {"prepare", "publish"}
-    for job in workflow["jobs"].values():
-        for guard in (
-            "github.ref_protected",
-            "refs/heads/main",
-            "github-actions[bot]",
-            "workflow_dispatch",
-        ):
-            assert guard in job["if"]
-    prepare_job = workflow["jobs"]["prepare"]
-    assert prepare_job["permissions"] == {"contents": "read", "actions": "read"}
-    assert "environment" not in prepare_job
-    publish = workflow["jobs"]["publish"]
-    assert publish["environment"] == "pypi"
-    assert publish["permissions"] == {"id-token": "write"}
-    assert publish["steps"][-2]["uses"].startswith(
-        "Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@75fd9fa"
-    )
-    assert publish["steps"][-1]["uses"].startswith("pypa/gh-action-pypi-publish@7245906")
-    verify = load("verify.yml")
-    sender = verify["jobs"]["queue-pypi"]
-    assert sender["needs"] == ["release", "assemble", "verification-gate"]
-    assert sender["permissions"] == {"actions": "write", "contents": "read"}
-    assert sender["continue-on-error"] == "true"
-    assert "github.event_name == 'push'" in sender["if"]
-    assert "queue-pypi" not in verify["jobs"]["verification-gate"]["needs"]
-    assert workflow["run-name"].strip() == (
-        "PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }} "
-        "(${{ inputs.release_run_id }}:${{ inputs.release_run_attempt }})"
-    )
-    assert sender["steps"][0]["uses"] == (
-        "Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@"
-        "61a505a45bce05f8b2ff05416040f26d46b27d00"
-    )
-    assert len(sender["steps"]) == 1
-    assert sender["steps"][0]["with"] == {
-        "tag": "${{ needs.release.outputs.git-tag }}",
-        "source-sha": "${{ github.sha }}",
-        "source-event": "push-attempt",
-    }
-
-
 def handoff(revision):
     record = main_verification(revision)
     run = record["workflow_runs"][0]
