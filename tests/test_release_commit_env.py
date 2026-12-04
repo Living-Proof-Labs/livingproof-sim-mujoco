@@ -97,3 +97,22 @@ def test_deploy_docs_passes_the_planned_commit_and_sets_no_reserved_github_vars(
             # GITHUB_TOKEN is a credential input, not a default variable GitHub pins.
             reserved = [k for k in env if k.startswith("GITHUB_") and k != "GITHUB_TOKEN"]
             assert not reserved, f"{name} overrides {reserved}, which GitHub ignores"
+
+
+@pytest.mark.parametrize("planned", [None, ""], ids=["missing", "empty"])
+def test_guard_fails_loudly_without_a_planned_commit(catchup_checkout, planned):
+    """docs-plan publishing no sha must stop the deploy, never fall back to GITHUB_SHA."""
+    root, released, _ = catchup_checkout
+    env = {"GITHUB_SHA": released}
+    if planned is not None:
+        env["RELEASE_COMMIT"] = planned
+    result = _run_guard(root, **env)
+    assert result.returncode != 0
+    assert ("RELEASE_COMMIT" in result.stderr) or ("full verified commit" in result.stderr)
+
+
+def test_release_path_guard_passes_when_the_run_is_the_release_commit(catchup_checkout):
+    """Release mode: the run's own commit is the release commit, and the guard passes."""
+    root, released, _ = catchup_checkout
+    result = _run_guard(root, GITHUB_SHA=released, RELEASE_COMMIT=released)
+    assert result.returncode == 0, result.stderr
