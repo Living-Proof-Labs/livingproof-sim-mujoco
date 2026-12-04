@@ -264,7 +264,7 @@ def _job(workflow, name, following):
 def test_publish_tests_job_creates_a_completed_check_without_new_permissions():
     workflow = (ROOT / ".github/workflows/verify.yml").read_text()
     verify = _job(workflow, "verify", "publish-tests")
-    publish = _job(workflow, "publish-tests", "deploy-docs")
+    publish = _job(workflow, "publish-tests", "docs-plan")
     assert "dorny/test-reporter@" in verify
     assert "use-actions-summary: 'true'" in verify
     assert "name: mujoco-evidence-amd64-${{ github.run_attempt }}" in verify

@@ -12,7 +12,7 @@ from pathlib import Path
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/verify.yml"
 GATE_NEEDS = ["verify", "test-arm64", "publish-tests"]
 # Jobs that deliberately sit outside the gate: they run only after a merge to main.
-OUTSIDE_GATE = ["deploy-docs", "release-boundary", "release", "assemble", "queue-pypi"]
+OUTSIDE_GATE = ["docs-plan", "deploy-docs", "release-boundary", "release", "assemble", "queue-pypi"]
 
 
 def _text():

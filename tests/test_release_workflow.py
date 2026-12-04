@@ -182,7 +182,7 @@ def test_publish_tests_reads_only_this_run_attempt_evidence():
     workflow = (ROOT / ".github/workflows/verify.yml").read_text()
     evidence = "mujoco-evidence-amd64-${{ github.run_attempt }}"
     assert f"name: {evidence}" in workflow
-    publish = workflow.split("publish-tests:", 1)[1].split("deploy-docs:", 1)[0]
+    publish = workflow.split("publish-tests:", 1)[1].split("docs-plan:", 1)[0]
     assert f"name: {evidence}" in publish
     assert "name: mujoco-evidence-amd64\n" not in publish
     assert "tools/test_results.py" in publish
@@ -251,9 +251,12 @@ def test_pages_builds_only_after_release_and_checks_uploaded_bytes():
         s.get("with", {}).get("name") == "documentation-preview" for s in jobs["verify"]["steps"]
     )
     deploy = jobs["deploy-docs"]
-    assert deploy["needs"] == ["release", "assemble"]
-    assert "needs.assemble.result == 'success'" in deploy["if"]
-    assert "needs.release.outputs.draft-created == 'true'" in deploy["if"]
+    assert (
+        "docs-plan" in deploy["needs"]
+        and "release" in deploy["needs"]
+        and "assemble" in deploy["needs"]
+    )
+    assert "needs.docs-plan.outputs.deploy == 'true'" in deploy["if"]
     assert deploy["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
     assert deploy["concurrency"] == {"group": "mujoco-pages", "cancel-in-progress": False}
     steps = deploy["steps"]
@@ -264,9 +267,9 @@ def test_pages_builds_only_after_release_and_checks_uploaded_bytes():
     upload = next(i for i, s in enumerate(steps) if s.get("id") == "pages-artifact")
     assert guard < build < runs.index("task test:docs") < check < upload
     artifact = steps[upload]["with"]["name"]
-    assert "needs.release.outputs.version" in artifact and "github.sha" in artifact
+    assert "needs.docs-plan.outputs.version" in artifact and "github.sha" in artifact
     assert steps[-1]["with"]["artifact_name"] == artifact
-    assert steps[0]["with"]["ref"] == "${{ needs.release.outputs.git-tag }}"
+    assert steps[0]["with"]["ref"] == "${{ needs.docs-plan.outputs.tag }}"
     # Delivery retry has no release mutation and never needs the writer rerun.
     assert not any("gh release " in run or "git tag " in run for run in runs)
 
