@@ -17,6 +17,21 @@ services:
       - .:/workspace/mujoco
       - mujoco-venv:/opt/mujoco-venv
       - mujoco-cache:/opt/mujoco-cache
+  # The released shared Living Proof development image checks the Python distributions
+  # (tools/check-archives.sh, tools/run-packaging.sh) and runs the real physics proof on each
+  # architecture. Renovate keeps this pin on the latest released image.
+  packaging:
+    image: ghcr.io/living-proof-labs/livingproof:2.5.1-development@sha256:be6209bfe87914d3b5c7a76ddda71e86c2982d9a1713d2e3738f58de591259e9
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /workspace/mujoco
+    environment:
+      HOME: /tmp/home
+      UV_CACHE_DIR: /tmp/mujoco-packaging-uv-cache
+      UV_PYTHON_DOWNLOADS: never
+      UV_PROJECT_ENVIRONMENT: /tmp/mujoco-packaging-venv
+    volumes:
+      - .:/workspace/mujoco
+    init: true
 volumes:
   mujoco-venv:
   mujoco-cache:
