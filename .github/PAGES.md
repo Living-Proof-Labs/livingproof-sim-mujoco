@@ -17,8 +17,10 @@ No domain, DNS, mail, organization, or unrelated security change is needed.
 `verify` builds and tests the site before uploading the same-run Pages artifact.
 Only a main push can deploy. The deployment job serializes on `mujoco-pages` and
 checks current main inside that lock, skipping stale revisions. When that skip is
-followed by a pin-only push and live docs are older than the newest release tag on
-main, `docs-plan` deploys that already published release's manual rather than leaving Pages behind. PRs only produce
+followed by any other main push that does not itself publish a release (a pin-only push, a push that
+needs a release but cuts no tag, or one behind the remote) and live docs are older than the
+newest release tag on main, `docs-plan` deploys that already published release's manual rather
+than leaving Pages behind. PRs only produce
 14-day preview artifacts. An unsuccessful build or test blocks deployment.
 
 The first documentation deployment followed independent review and merge at

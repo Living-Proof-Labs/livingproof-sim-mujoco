@@ -54,7 +54,8 @@ the build. The Pages payload is checked and uploaded under a version, commit and
 attempt-specific name. Deployment retains the existing serialization and current
 main check. Test-pin-only changes still verify and produce a preview without a
 simulator release. If a prior release's Pages deploy was skipped as stale and
-live docs are older than the newest release tag on main, the pin-only path
+live docs are older than the newest release tag on main, the next main push that
+publishes no release of its own (pin-only, or release-needed but no tag cut)
 deploys that already published release's manual; it does not cut a new release.
 
 If delivery fails after publication, rerun only the failed `deploy-docs` job of

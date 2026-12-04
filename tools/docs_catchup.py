@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Catch up Pages to the latest release after a stale deploy skip and a pin-only push (#306).
+"""Catch up Pages to the latest release after a stale deploy skip (#306, #319).
 
 Does not cut a release. A new consumer release still goes through the existing
-release-first deploy-docs path.
+release-first deploy-docs path. Every other main push, whether or not it needs a
+release, deploys the newest published release when live Pages are older, so a
+release deploy skipped by the current-main guard is never left behind.
 """
 
 from __future__ import annotations
@@ -96,7 +98,6 @@ def plan(
     *,
     release_created: bool,
     assemble_ok: bool,
-    pin_only: bool,
     live_version: str | None,
     latest: Release | None,
 ) -> Plan:
@@ -109,7 +110,9 @@ def plan(
             sha=latest.sha if latest else "",
             reason="New published release; deploy through the release-first path.",
         )
-    if pin_only and latest is not None and needs_catchup(live_version, latest.version):
+    # A draft release that failed to assemble is not published, so there is nothing
+    # to catch up to; every other push (release needed or not, tag cut or not) catches up.
+    if not release_created and latest is not None and needs_catchup(live_version, latest.version):
         return Plan(
             deploy=True,
             mode="catchup",
@@ -117,8 +120,9 @@ def plan(
             version=latest.version,
             sha=latest.sha,
             reason=(
-                f"Pin-only push after a stale deploy skip; live docs "
-                f"{live_version or 'unknown'} are older than {latest.version}."
+                f"No new release in this run and live docs "
+                f"{live_version or 'unknown'} are older than {latest.version}; "
+                f"catching up."
             ),
         )
     return Plan(deploy=False, mode="skip", reason="No Pages catch-up required.")
@@ -141,37 +145,34 @@ def git(*args, cwd: Path) -> str:
     return subprocess.check_output(["git", *args], cwd=cwd, text=True)
 
 
-def env_flag(name: str) -> bool:
-    return os.environ.get(name, "").lower() == "true"
-
-
-if __name__ == "__main__":
-    root = Path(os.environ.get("GITHUB_WORKSPACE") or ".")
-    latest = latest_release_on_main(root, git)
-    release_created = env_flag("RELEASE_CREATED")
-    assemble_ok = os.environ.get("ASSEMBLE_RESULT", "") == "success"
-    pin_only = os.environ.get("RELEASE_NEEDED", "true").lower() == "false"
+def main(environ, root: Path, *, fetch=fetch_live_html, run_git=git) -> Plan:
+    latest = latest_release_on_main(root, run_git)
+    release_created = environ.get("RELEASE_CREATED", "").lower() == "true"
+    assemble_ok = environ.get("ASSEMBLE_RESULT", "") == "success"
     if release_created and assemble_ok:
         # Prefer the just-published release identity from the workflow.
-        tag = os.environ["RELEASE_TAG"]
-        version = os.environ["VERSION"]
-        sha = os.environ["RELEASE_SHA"]
-        latest = Release(tag=tag, version=version, sha=sha)
+        latest = Release(
+            tag=environ["RELEASE_TAG"], version=environ["VERSION"], sha=environ["RELEASE_SHA"]
+        )
         live_version = None
     else:
-        live_version = parse_live_version(fetch_live_html())
+        live_version = parse_live_version(fetch())
     result = plan(
         release_created=release_created,
         assemble_ok=assemble_ok,
-        pin_only=pin_only,
         live_version=live_version,
         latest=latest,
     )
+    if not result.deploy and release_created and assemble_ok:
+        # The release path must always plan a deploy; a bug would hide Pages.
+        sys.exit("release path did not plan a docs deploy")
+    return result
+
+
+if __name__ == "__main__":
+    result = main(os.environ, Path(os.environ.get("GITHUB_WORKSPACE") or "."))
     print(result.reason)
     if output := os.environ.get("GITHUB_OUTPUT"):
         write_output(Path(output), result)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         Path(summary).open("a").write(f"## Docs deploy plan\n{result.reason}\n")
-    if not result.deploy and release_created and assemble_ok:
-        # The release path must always plan a deploy; a bug would hide Pages.
-        sys.exit("release path did not plan a docs deploy")
