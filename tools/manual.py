@@ -94,13 +94,14 @@ def main():
     (source / "context.md").write_text(
         "# Build context\n\n"
         + ("Release " + version if version else "Development")
-        + " revision `"
+        + " from [its source commit]("
+        "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/commit/"
         + revision
-        + "`; dirty checkout: `"
+        + "); dirty checkout: `"
         + str(dirty).lower()
         + "`.\n\n"
-        "[Docs: " + label + " · " + revision[:12] + "]"
-        "(https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/tree/"
+        "[Docs: " + label + "]"
+        "(https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/commit/"
         + revision
         + ").\n\n"
         + (
@@ -110,11 +111,9 @@ def main():
         )
         + "See [distribution](release.md) for the published package release and historical-source policy.\n\n"
         "CI run: " + (f"[Verification run]({run_url})" if ci_run else run_url) + "\n\n"
-        "Installed wheel SHA256: `"
-        + provenance["wheel_sha256"]
-        + "`.\n\n```json\n"
-        + json.dumps(identity, indent=2)
-        + "\n```\n"
+        "Installed package version: `" + identity["package_version"] + "`.\n\n"
+        "Installed wheel SHA256: `" + provenance["wheel_sha256"] + "`.\n\n"
+        "[Machine-readable build record](provenance.json).\n"
     )
     report = ROOT / "artifacts/tests.xml"
     if report.exists():

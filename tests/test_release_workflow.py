@@ -355,11 +355,19 @@ def test_pages_guard_rejects_preview_or_mislabeled_bytes(tmp_path):
         dirty=False,
         identity={"package_version": "1.2.3"},
     )
+    identity = (
+        f'<a href="https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/commit/{revision}">'
+        "Docs: 1.2.3</a>"
+    )
     for name in ("index.html", "context.html"):
-        (tmp_path / name).write_text(f"Docs: 1.2.3 · {revision}")
+        (tmp_path / name).write_text(identity)
     provenance = tmp_path / "provenance.json"
     provenance.write_text(json.dumps(record))
     guard(tmp_path, "1.2.3", revision)
+    (tmp_path / "index.html").write_text(f"Docs: 1.2.3 · {revision}")
+    with pytest.raises(ValueError, match="Commit SHA is visible"):
+        guard(tmp_path, "1.2.3", revision)
+    (tmp_path / "index.html").write_text(identity)
     for key, value in [
         ("version", "1.2.2"),
         ("revision", "b" * 40),
