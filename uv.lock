@@ -318,11 +318,11 @@ dependencies = [
 
 [[package]]
 name = "livingproof-common"
-version = "1.0.70"
+version = "1.0.71"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/aa/5f/0335a5e0536590cb8f130f7eae60d0b2da57b212317d66af44c63ca8fcf5/livingproof_common-1.0.70.tar.gz", hash = "sha256:a71962c7471a98116b3440be4ffc3972a00d9c8f8397d35b192a7b91b6c24905", size = 127731, upload-time = "2026-12-04T13:15:01.887Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d7/de/f416b50d42201a003a67342b860b7ab99a133dde255e1f202f2e92079d2a/livingproof_common-1.0.71.tar.gz", hash = "sha256:7c87052290451a0945a603abdd23694515c49f48eb16f149c763fe2a191212ed", size = 127736, upload-time = "2026-12-04T13:33:43.001Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/36/68/c126e84a9b05e476a7cbd0efb4ab65ad7f5f56937419f5311011dceec4db/livingproof_common-1.0.70-py3-none-any.whl", hash = "sha256:486f084bd1fb062899e5fe5d09df87916ef3c165f0d3c6c24dbbd3ca0444d286", size = 10214, upload-time = "2026-12-04T13:15:00.978Z" },
+    { url = "https://files.pythonhosted.org/packages/cd/f8/4ec064cd26115604e1ac8ce32b77246a005a64fbbf980a2bcc18b526ca7d/livingproof_common-1.0.71-py3-none-any.whl", hash = "sha256:b745a3e4469c6cbf04769a8e331f0e138346ab5e056ede9a5ab8cac9b078cf3d", size = 10215, upload-time = "2026-12-04T13:33:41.844Z" },
 ]
 
 [[package]]
@@ -389,7 +389,7 @@ requires-dist = [
     { name = "imageio", marker = "extra == 'media'", specifier = ">=2.37.0,<3" },
     { name = "imageio-ffmpeg", marker = "extra == 'media'", specifier = ">=0.6.0,<1" },
     { name = "jsonschema", specifier = "==4.26.0" },
-    { name = "livingproof-common", specifier = "==1.0.70" },
+    { name = "livingproof-common", specifier = "==1.0.71" },
     { name = "livingproof-scenario-parameters", specifier = "==3.3.4" },
     { name = "mcap", marker = "extra == 'media'", specifier = ">=1.6.0,<2" },
     { name = "mujoco", specifier = "==3.17.0" },
