@@ -98,14 +98,9 @@ jobs:
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/pypi-prepare"
-          for archive in "$root/candidate"/*; do
-            envdir=$(mktemp -d)
-            python3 -m venv "$envdir"
-            "$envdir/bin/python" -m pip --isolated install --index-url https://pypi.org/simple "$archive"
-            "$envdir/bin/python" -m pip check
-            "$envdir/bin/python" -c 'import importlib.metadata,os; assert importlib.metadata.version("livingproof-sim-mujoco") == os.environ["RELEASE_TAG"][1:]'
-            "$envdir/bin/livingproof-sim-mujoco" --help
-          done
+          # Each original archive, in a fresh environment in the released shared image, with a
+          # real MuJoCo run of the installed command.
+          bash tools/run-packaging.sh bash tools/check-archives.sh "$root/candidate" "${RELEASE_TAG#v}"
       - name: Seal original tested bytes
         id: checksums
         shell: bash
