@@ -94,13 +94,14 @@ def main():
     (source / "context.md").write_text(
         "# Build context\n\n"
         + ("Release " + version if version else "Development")
-        + " revision `"
+        + " from [its source commit]("
+        "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/commit/"
         + revision
-        + "`; dirty checkout: `"
+        + "); dirty checkout: `"
         + str(dirty).lower()
         + "`.\n\n"
-        "[Docs: " + label + " · " + revision[:12] + "]"
-        "(https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/tree/"
+        "[Docs: " + label + "]"
+        "(https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/commit/"
         + revision
         + ").\n\n"
         + (

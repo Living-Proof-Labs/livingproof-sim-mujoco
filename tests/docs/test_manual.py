@@ -182,11 +182,49 @@ def test_shared_navigation_and_identity_on_every_page():
         assert 'aria-label="Documentation links"' in html
         assert "https://docs.livingprooflabs.com/" in Links(path).links
         assert (
-            "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/tree/" + record["revision"]
+            "https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/commit/"
+            + record["revision"]
         ) in Links(path).links
         assert "Help / report an issue" in html
         assert "Docs: " + (record.get("version") or "development") in html
     assert "Package release v1.0.0" in (SITE / "release.html").read_text()
+
+
+def test_no_page_shows_the_build_commit_as_visible_text():
+    """The build commit may stay in a link href, not in visible page text (#248)."""
+    from html.parser import HTMLParser
+
+    class Visible(HTMLParser):
+        def __init__(self, html):
+            super().__init__()
+            self._skip = 0
+            self.parts = []
+            self.feed(html)
+
+        def handle_starttag(self, tag, attrs):
+            if tag in ("script", "style"):
+                self._skip += 1
+
+        def handle_endtag(self, tag):
+            if tag in ("script", "style") and self._skip:
+                self._skip -= 1
+
+        def handle_data(self, data):
+            if not self._skip:
+                self.parts.append(data)
+
+    record = json.loads((SITE / "provenance.json").read_text())
+    revision = record["revision"]
+    found = {}
+    for path in SITE.glob("*.html"):
+        text = "".join(Visible(path.read_text()).parts)
+        lowered = text.lower()
+        prefixes = [
+            revision[:length] for length in range(7, 41) if revision[:length].lower() in lowered
+        ]
+        if prefixes:
+            found[path.name] = prefixes[-1]
+    assert not found, found
 
 
 @pytest.mark.parametrize("width", [1280, 390], ids=["desktop", "mobile"])

@@ -1,12 +1,38 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read-only release and rendered Pages checks; never create or move tags."""
 
+from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+
+
+class _VisibleText(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self._skip = 0
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self._skip += 1
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self._skip:
+            self._skip -= 1
+
+    def handle_data(self, data):
+        if not self._skip:
+            self.parts.append(data)
+
+
+def visible_text(html):
+    parser = _VisibleText()
+    parser.feed(html)
+    return "".join(parser.parts)
 
 
 def validate_release(record, version, tag, revision, root=Path(".")):
@@ -44,9 +70,15 @@ def validate_site(site, version, revision):
     if not pages or not (site / "context.html").is_file():
         raise ValueError("Missing rendered manual")
     for page in pages:
-        text = page.read_text()
-        if f"Docs: {version}" not in text or revision not in text:
+        html = page.read_text()
+        text = visible_text(html)
+        if f"Docs: {version}" not in text:
             raise ValueError(f"Missing visible release identity: {page}")
+        if revision not in html:
+            raise ValueError(f"Missing source revision link: {page}")
+        lowered = text.lower()
+        if any(revision[:length].lower() in lowered for length in range(7, 41)):
+            raise ValueError(f"Commit SHA is visible on {page}")
 
 
 if __name__ == "__main__":
