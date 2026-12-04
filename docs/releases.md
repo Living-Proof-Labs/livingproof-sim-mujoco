@@ -53,7 +53,9 @@ the manual. The installed-wheel help and source-bound CLI report remain part of
 the build. The Pages payload is checked and uploaded under a version, commit and
 attempt-specific name. Deployment retains the existing serialization and current
 main check. Test-pin-only changes still verify and produce a preview without a
-simulator release or stable Pages update.
+simulator release. If a prior release's Pages deploy was skipped as stale and
+live docs are older than the newest release tag on main, the pin-only path
+deploys that already published release's manual; it does not cut a new release.
 
 If delivery fails after publication, rerun only the failed `deploy-docs` job of
 that workflow run. It revalidates the same existing release and rebuilds from its
