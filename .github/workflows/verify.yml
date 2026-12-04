@@ -230,6 +230,9 @@ jobs:
       RELEASE_TAG: ${{ needs.docs-plan.outputs.tag }}
       VERSION: ${{ needs.docs-plan.outputs.version }}
       DOCS_VERSION: ${{ needs.docs-plan.outputs.version }}
+      # GitHub ignores env overrides of default GITHUB_* variables (#319), so the
+      # planned release commit travels under a non-reserved name.
+      RELEASE_COMMIT: ${{ needs.docs-plan.outputs.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -240,7 +243,6 @@ jobs:
       - name: Require the published immutable release for this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
-          GITHUB_SHA: ${{ needs.docs-plan.outputs.sha }}
         run: |
           mkdir -p artifacts
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > artifacts/release.json
@@ -268,8 +270,6 @@ jobs:
       - run: task docs
       - run: task test:docs
       - name: Verify the rendered release identity before upload
-        env:
-          GITHUB_SHA: ${{ needs.docs-plan.outputs.sha }}
         run: python3 tools/released_manual.py --site
       - name: Package the verified Pages HTML
         id: pages-package

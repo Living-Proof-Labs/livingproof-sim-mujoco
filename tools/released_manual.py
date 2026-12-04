@@ -81,8 +81,15 @@ def validate_site(site, version, revision):
             raise ValueError(f"Commit SHA is visible on {page}")
 
 
+def main(argv, environ, root=Path(".")):
+    # RELEASE_COMMIT is the commit docs-plan planned; in a catch-up run it differs from
+    # the run's own GITHUB_SHA, which GitHub does not let a step override (#319).
+    version, tag, revision = (environ[key] for key in ("VERSION", "RELEASE_TAG", "RELEASE_COMMIT"))
+    record = json.loads((root / "artifacts/release.json").read_text())
+    validate_release(record, version, tag, revision, root)
+    if "--site" in argv:
+        validate_site(root / "artifacts/manual/html", version, revision)
+
+
 if __name__ == "__main__":
-    version, tag, revision = (os.environ[key] for key in ("VERSION", "RELEASE_TAG", "GITHUB_SHA"))
-    validate_release(json.loads(Path("artifacts/release.json").read_text()), version, tag, revision)
-    if "--site" in sys.argv:
-        validate_site(Path("artifacts/manual/html"), version, revision)
+    main(sys.argv[1:], os.environ)
