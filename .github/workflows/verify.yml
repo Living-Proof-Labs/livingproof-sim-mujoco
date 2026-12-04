@@ -371,7 +371,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-boundary.outputs.release-needed == 'true'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.18.5
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.18.6
     with:
       draft-release: true
   assemble:
@@ -445,7 +445,7 @@ jobs:
           DEBIAN_OUTCOME: ${{ steps.debian.outcome }}
         run: python3 tools/release_assets.py
       - name: Attach tested assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.18.5
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.18.6
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -474,7 +474,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@179c230099dc0a8516802ca2fd67f466c2a05818 # v9.18.5
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/dispatch-pypi@9f35a5c19a3efc11bbcdb1b3a27996c6833c7d48 # v9.18.6
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
