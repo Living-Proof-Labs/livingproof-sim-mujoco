@@ -182,7 +182,7 @@ def test_publish_tests_reads_only_this_run_attempt_evidence():
     workflow = (ROOT / ".github/workflows/verify.yml").read_text()
     evidence = "mujoco-evidence-amd64-${{ github.run_attempt }}"
     assert f"name: {evidence}" in workflow
-    publish = workflow.split("publish-tests:", 1)[1].split("deploy-docs:", 1)[0]
+    publish = workflow.split("publish-tests:", 1)[1].split("docs-plan:", 1)[0]
     assert f"name: {evidence}" in publish
     assert "name: mujoco-evidence-amd64\n" not in publish
     assert "tools/test_results.py" in publish
