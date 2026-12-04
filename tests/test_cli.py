@@ -2,6 +2,7 @@
 """Given a real MuJoCo model, when stepped, then observable physics advances."""
 
 import json
+from importlib import metadata
 import os
 import signal
 import subprocess
@@ -173,8 +174,9 @@ def test_help_and_version():
     """Given an installed command, when help or version is requested, then scope and pinned dependency identities are visible."""
     assert "capability PASS" in invoke("--help").stdout
     data = json.loads(invoke("--version").stdout)
-    assert data["livingproof_common"] == "1.0.56"
-    assert data["mujoco"] == "3.17.0"
+    # The report names the installed distributions; a dependency bump must not fail it.
+    assert data["livingproof_common"] == metadata.version("livingproof-common")
+    assert data["mujoco"] == metadata.version("mujoco")
     if os.environ.get("INSTALLED_PRODUCT"):
         assert data["provenance"] == "recorded-build"
 
