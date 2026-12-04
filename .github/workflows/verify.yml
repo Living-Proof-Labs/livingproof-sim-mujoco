@@ -244,6 +244,12 @@ jobs:
         with:
           name: release-evidence
           path: artifacts/
+      - name: Produce CLI evidence from the checked-out release tag
+        if: needs.docs-plan.outputs.mode == 'catchup'
+        run: |
+          mkdir -p artifacts
+          docker compose run --rm tooling \
+            uv run --no-sync pytest tests/test_cli.py --junitxml=artifacts/tests.xml
       - run: task docs
       - run: task test:docs
       - name: Verify the rendered release identity before upload

@@ -173,3 +173,28 @@ def test_ci_plans_docs_on_pin_only_and_does_not_change_when_releases_are_cut():
     assert jobs["release-boundary"]["outputs"]["release-needed"].startswith(
         "${{ steps.classify.outputs.release-needed"
     )
+
+
+def test_catchup_deploy_produces_cli_evidence_from_the_tag_before_docs():
+    """Catch-up skips this run's release-evidence, so it must invent the CLI inventory.
+
+    Without artifacts/tests.xml and tests-context.json, tools/manual.py renders
+    features.html as UNTESTED and tests/docs/test_manual.py fails task test:docs.
+    """
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    steps = jobs["deploy-docs"]["steps"]
+    docs = next(i for i, step in enumerate(steps) if step.get("run") == "task docs")
+    reuse = next(step for step in steps if step.get("name") == "Reuse exact-release CLI evidence")
+    assert reuse.get("if") == "needs.docs-plan.outputs.mode == 'release'"
+    catchup = [
+        (index, step) for index, step in enumerate(steps) if "catchup" in str(step.get("if", ""))
+    ]
+    assert catchup, "catch-up deploy-docs must produce CLI evidence before task docs"
+    index, step = catchup[0]
+    assert index < docs
+    run = step.get("run") or ""
+    assert "tests/test_cli.py" in run
+    assert "--junitxml=artifacts/tests.xml" in run
+    conftest = (ROOT / "tests/conftest.py").read_text()
+    assert 'Path(report).name == "tests.xml"' in conftest
+    assert "artifacts/tests-context.json" in conftest
