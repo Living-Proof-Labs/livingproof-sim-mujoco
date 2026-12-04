@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""A stale deploy skip plus a pin-only push still lands the latest release on Pages (#306)."""
+"""A deploy skipped by the current-main guard is caught up by the next main push (#306, #319)."""
 
 from __future__ import annotations
 
@@ -42,26 +42,24 @@ def test_parses_the_live_docs_footer_version():
     assert CATCHUP.parse_live_version("<html>no footer</html>") is None
 
 
-def test_stale_skip_then_pin_only_push_deploys_the_latest_release_docs(latest):
+def test_stale_skip_then_a_followup_push_deploys_the_latest_release_docs(latest):
     """Reproduce the v3.10.10 sequence: stale-main skip, then a pin-only push.
 
-    Live Pages stayed on 3.10.8. The pin-only path must deploy 3.10.10, not skip.
+    Live Pages stayed on 3.10.8. The follow-up path must deploy 3.10.10, not skip.
     """
     live = "3.10.8"
     # The release run itself still uses the release-first path.
     release_run = CATCHUP.plan(
         release_created=True,
         assemble_ok=True,
-        pin_only=False,
         live_version=live,
         latest=latest,
     )
     assert release_run.deploy is True and release_run.mode == "release"
-    # After that deploy was skipped as stale, a pin-only main push follows.
+    # After that deploy was skipped as stale, another main push follows.
     followup = CATCHUP.plan(
         release_created=False,
         assemble_ok=False,
-        pin_only=True,
         live_version=live,
         latest=latest,
     )
@@ -72,11 +70,10 @@ def test_stale_skip_then_pin_only_push_deploys_the_latest_release_docs(latest):
     assert followup.sha == latest.sha
 
 
-def test_pin_only_does_not_deploy_when_live_docs_are_already_current(latest):
+def test_followup_does_not_deploy_when_live_docs_are_already_current(latest):
     result = CATCHUP.plan(
         release_created=False,
         assemble_ok=False,
-        pin_only=True,
         live_version="3.10.10",
         latest=latest,
     )
@@ -84,11 +81,20 @@ def test_pin_only_does_not_deploy_when_live_docs_are_already_current(latest):
     assert result.mode == "skip"
 
 
-def test_a_non_pin_only_push_without_a_new_release_does_not_deploy(latest):
+def test_followup_push_does_not_deploy_when_live_docs_are_newer_than_main_tag(latest):
     result = CATCHUP.plan(
         release_created=False,
         assemble_ok=False,
-        pin_only=False,
+        live_version="3.10.11",
+        latest=latest,
+    )
+    assert result.deploy is False
+
+
+def test_an_unpublished_draft_that_failed_to_assemble_is_not_deployed(latest):
+    result = CATCHUP.plan(
+        release_created=True,
+        assemble_ok=False,
         live_version="3.10.8",
         latest=latest,
     )
@@ -99,7 +105,6 @@ def test_missing_live_version_still_catches_up_to_the_latest_release(latest):
     result = CATCHUP.plan(
         release_created=False,
         assemble_ok=False,
-        pin_only=True,
         live_version=None,
         latest=latest,
     )
@@ -159,7 +164,7 @@ def test_live_fetch_is_retried_and_time_bounded(monkeypatch):
     assert CATCHUP.FETCH_RETRIES >= 2
 
 
-def test_ci_plans_docs_on_pin_only_and_does_not_change_when_releases_are_cut():
+def test_ci_plans_docs_on_every_main_push_and_does_not_change_when_releases_are_cut():
     jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
     assert "docs-plan" in jobs
     plan = jobs["docs-plan"]
@@ -198,3 +203,69 @@ def test_catchup_deploy_produces_cli_evidence_from_the_tag_before_docs():
     conftest = (ROOT / "tests/conftest.py").read_text()
     assert 'Path(report).name == "tests.xml"' in conftest
     assert "artifacts/tests-context.json" in conftest
+
+
+def _repo_with_tags(tmp_path, tags):
+    import subprocess
+
+    def git(*args, cwd=tmp_path):
+        return subprocess.check_output(["git", *args], cwd=cwd, text=True)
+
+    git("init")
+    git("config", "user.email", "dev@example.com")
+    git("config", "user.name", "dev")
+    for index, tag in enumerate(tags):
+        (tmp_path / "README").write_text(f"{index}\n")
+        git("add", "README")
+        git("commit", "-m", f"release {tag}")
+        git("tag", tag)
+    return git
+
+
+def _run(tmp_path, git, *, live, **env):
+    """Run the planner as the docs-plan job does, with Pages serving ``live``."""
+    page = f'<html><body><a href="https://example.test">Docs: {live} · abc</a></body></html>'
+    environ = {"RELEASE_CREATED": "false", "ASSEMBLE_RESULT": "skipped", **env}
+    return CATCHUP.main(environ, tmp_path, fetch=lambda: page, run_git=lambda *a, cwd: git(*a))
+
+
+def test_release_push_skipped_by_the_guard_is_caught_up_by_the_next_release_needed_push(tmp_path):
+    """Issue #319: v3.10.13 and v3.10.14 deploys were skipped, then #318 cut no release."""
+    git = _repo_with_tags(tmp_path, ["v3.10.12", "v3.10.13", "v3.10.14"])
+    sha = git("rev-parse", "v3.10.14^{commit}").strip()
+    # The release run plans its own deploy; the current-main guard then skips it,
+    # so Pages stay on 3.10.12. Nothing about that run records the skip.
+    release = _run(
+        tmp_path,
+        git,
+        live="3.10.12",
+        RELEASE_CREATED="true",
+        ASSEMBLE_RESULT="success",
+        RELEASE_TAG="v3.10.14",
+        VERSION="3.10.14",
+        RELEASE_SHA=sha,
+    )
+    assert release.mode == "release" and release.version == "3.10.14"
+    # The next push needs a release by classification but cuts no tag (nothing
+    # releasable, or semantic-release saw local main behind the remote).
+    (tmp_path / "README").write_text("dependency bump\n")
+    git("commit", "-am", "chore(deps): bump")
+    followup = _run(tmp_path, git, live="3.10.12")
+    assert followup.deploy is True
+    assert followup.mode == "catchup"
+    assert followup.version == "3.10.14"
+    assert followup.sha == sha
+
+
+def test_next_push_after_a_skipped_release_deploy_deploys_when_it_cuts_no_tag(tmp_path):
+    git = _repo_with_tags(tmp_path, ["v3.10.12", "v3.10.13"])
+    (tmp_path / "README").write_text("behind the remote\n")
+    git("commit", "-am", "fix: change that semantic-release did not tag")
+    result = _run(tmp_path, git, live="3.10.12")
+    assert (result.deploy, result.mode, result.version) == (True, "catchup", "3.10.13")
+
+
+def test_next_push_does_nothing_once_pages_are_current(tmp_path):
+    git = _repo_with_tags(tmp_path, ["v3.10.13"])
+    result = _run(tmp_path, git, live="3.10.13")
+    assert result.deploy is False and result.mode == "skip"

@@ -207,7 +207,6 @@ jobs:
         env:
           RELEASE_CREATED: ${{ needs.release.outputs.draft-created }}
           ASSEMBLE_RESULT: ${{ needs.assemble.result }}
-          RELEASE_NEEDED: ${{ needs.release-boundary.outputs.release-needed }}
           RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
           VERSION: ${{ needs.release.outputs.version }}
           RELEASE_SHA: ${{ github.sha }}
