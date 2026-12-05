@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_use_versioned_consumer_batching_preset():
     config = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
-    preset, = config["extends"]
+    (preset,) = config["extends"]
     assert re.fullmatch(
         r"github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers#v\d+\.\d+\.\d+",
         preset,
