@@ -306,7 +306,7 @@ wheels = [
 [[package]]
 name = "livingproof-booster-t1"
 version = "0.1.0"
-source = { git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1?tag=v2.4.9#e523c789ff6d6c0b908e64dde26cc23bf7d7c997" }
+source = { git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1?tag=v2.4.11#f7c86d1c7a3975cbe94f3e417a86cd2cbadc9f47" }
 dependencies = [
     { name = "imageio", extra = ["ffmpeg"] },
     { name = "jsonschema" },
@@ -318,11 +318,11 @@ dependencies = [
 
 [[package]]
 name = "livingproof-common"
-version = "1.0.78"
+version = "1.0.79"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f4/b6/15ed1c547694c315c3c48f919d70e1456e23dc6824d66807b84d77a3291a/livingproof_common-1.0.78.tar.gz", hash = "sha256:eae9108c4cbcbcfb8b2ec2c04f32a734f8facaac99f16b2b1fc57097bed4c76c", size = 131129, upload-time = "2026-12-04T23:26:24.405Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a7/be/c9a52688dc9db140276c4b252d93be1c0850b2daed57e43acaadc56da732/livingproof_common-1.0.79.tar.gz", hash = "sha256:4016c19775f0f64ce06ea8463890521b2825a448cb0b69452cc0f3095e6b0a64", size = 131126, upload-time = "2026-12-04T23:35:06.827Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f7/3d/5fbae7cbdb9dc4b63164be598ae6cb88e8652adf6f8e9bd0ddbae02091cd/livingproof_common-1.0.78-py3-none-any.whl", hash = "sha256:e0403b26f472b294cef5c3ac3cdb0831e54129f4a3323eac19c56eb8b3026bba", size = 10215, upload-time = "2026-12-04T23:26:23.287Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/8e/d2907505242fdfe127bd587a22aa6ac77f71838c8cd36a59d7c0690cfa1d/livingproof_common-1.0.79-py3-none-any.whl", hash = "sha256:274e6b86b8ddce046ce92a041101eb46bce3660fca30b66894be2765869bbd36", size = 10216, upload-time = "2026-12-04T23:35:05.534Z" },
 ]
 
 [[package]]
@@ -389,7 +389,7 @@ requires-dist = [
     { name = "imageio", marker = "extra == 'media'", specifier = ">=2.37.0,<3" },
     { name = "imageio-ffmpeg", marker = "extra == 'media'", specifier = ">=0.6.0,<1" },
     { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "livingproof-common", specifier = ">=1.0.78" },
+    { name = "livingproof-common", specifier = ">=1.0.79" },
     { name = "livingproof-scenario-parameters", specifier = ">=3.3.8" },
     { name = "mcap", marker = "extra == 'media'", specifier = ">=1.6.0,<2" },
     { name = "mujoco", specifier = ">=3.17.0" },
@@ -416,7 +416,7 @@ dev = [
     { name = "zensical", specifier = ">=0.0.73" },
 ]
 robots = [
-    { name = "livingproof-booster-t1", git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1?tag=v2.4.9" },
+    { name = "livingproof-booster-t1", git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1?tag=v2.4.11" },
     { name = "livingproof-unitree-g1", git = "https://github.com/Living-Proof-Labs/livingproof-unitree-g1?tag=v2.4.21" },
     { name = "livingproof-unitree-go1", git = "https://github.com/Living-Proof-Labs/livingproof-unitree-go1?tag=v2.4.6" },
 ]

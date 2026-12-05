@@ -137,6 +137,6 @@ been exercised by these local container tests.
 
 Dependencies are declared with `>=` floors and hash-locked in uv.lock, which holds the tested versions (MuJoCo 3.17.0). numpy is a range (`>=2.4.6,<3`) so robot repositories that pin their own numpy can resolve against any simulator release; the lock holds one tested version.
 The engine wheel bundles the native engine. Shared identity uses the released
-[livingproof-common](https://pypi.org/project/livingproof-common/) (the exact version is pinned in `pyproject.toml`). Scenario resolution uses
+[livingproof-common](https://pypi.org/project/livingproof-common/) (`pyproject.toml` declares a `>=` floor; uv.lock holds the tested version). Scenario resolution uses
 [livingproof-scenario-parameters 3.3.0](https://pypi.org/project/livingproof-scenario-parameters/3.3.0/).
 See docs/evidence.md for actual tested platforms and remaining release gates.
