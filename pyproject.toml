@@ -73,9 +73,9 @@ explicit = true
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
-livingproof-unitree-g1 = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-g1", tag = "v2.6.1" }
-livingproof-unitree-go1 = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-go1", tag = "v2.4.9" }
-livingproof-booster-t1 = { git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1", tag = "v2.4.11" }
+livingproof-unitree-g1 = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-g1", tag = "v2.6.4" }
+livingproof-unitree-go1 = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-go1", tag = "v2.4.11" }
+livingproof-booster-t1 = { git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1", tag = "v2.4.14" }
 
 # The robot packages' own sources pin this project to v2.0.3. These tests run
 # against this checkout, so that pin is not part of their metadata here.
