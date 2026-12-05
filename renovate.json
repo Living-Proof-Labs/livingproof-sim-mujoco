@@ -1,18 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Use the released organization preset while retaining Python project and development-container coverage.",
-  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#v9.21.0"],
+  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers#v9.21.0"],
   "enabledManagers": ["github-actions", "dockerfile", "docker-compose", "npm", "pip-compile", "custom.regex", "renovate-config", "pep621", "devcontainer"],
   "packageRules": [
-    {
-      "description": "Living Proof PyPI packages are internal releases (#294). The preset opens internal releases at any time with no pull request limit, but only recognises a Living-Proof-Labs name or source URL, and livingproof-common's PyPI page has neither. It was treated as external (Monday schedule, hourly and concurrent limits), so its bump never opened. This rule gives the PyPI packages the same settings; it sits after the preset so the later value wins.",
-      "matchManagers": ["pep621"],
-      "matchDatasources": ["pypi"],
-      "matchPackageNames": ["/^livingproof-/"],
-      "schedule": ["at any time"],
-      "prHourlyLimit": 0,
-      "prConcurrentLimit": 0
-    },
     {
       "description": "Keep the media extra's reviewed Pillow security floor (#124) a range in the built wheel. The preset's rangeStrategy pin rewrote >=13.0.0 to ==13.0.0 (#197, #201). update-lockfile leaves the range alone and refreshes the lock inside it (#238); the floor is raised only by reviewed changes, and tests/test_wheel_metadata.py guards it.",
       "matchManagers": ["pep621"],
