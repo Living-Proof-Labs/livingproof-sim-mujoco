@@ -306,7 +306,7 @@ wheels = [
 [[package]]
 name = "livingproof-booster-t1"
 version = "0.1.0"
-source = { git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1?tag=v2.4.11#f7c86d1c7a3975cbe94f3e417a86cd2cbadc9f47" }
+source = { git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1?tag=v2.4.21#472ef70fbdfc6f808722f81cba5a914581b22581" }
 dependencies = [
     { name = "imageio", extra = ["ffmpeg"] },
     { name = "jsonschema" },
@@ -318,19 +318,20 @@ dependencies = [
 
 [[package]]
 name = "livingproof-common"
-version = "1.0.81"
+version = "1.0.88"
 source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b9/e9/83954df896a6c61d6c5b7fcd1d57d4dc155242336fa915dc7b56bcd34c61/livingproof_common-1.0.88.tar.gz", hash = "sha256:01deefce466992d0928f9e772bb0d498645498a5f26e164a93fea43dea7d22f0", size = 131608, upload-time = "2026-12-06T14:42:35.647Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9d/98/507d90cdf23e145fa2c4a0dab7d275c524944e1769249058bd684326997d/livingproof_common-1.0.81-py3-none-any.whl", hash = "sha256:21fc433cbdab7da54bc7cf753cd4c5a5aa66be8e80fdbd241307c7d9026f21b4", size = 10214, upload-time = "2026-12-05T02:36:46.331Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/0e/a52fbb01a11b9ee4d9d5d3df1e8ee14d8c25c10ca4ee4b37a083bb24a5ff/livingproof_common-1.0.88-py3-none-any.whl", hash = "sha256:9f39329b4bfc27be06b2cb8e8945745d751e3638ef54aab41305b394dd338f25", size = 10215, upload-time = "2026-12-06T14:42:34.292Z" },
 ]
 
 [[package]]
 name = "livingproof-scenario-parameters"
-version = "3.3.11"
+version = "3.3.17"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d4/3b/8ee5ffa292d3391c5adc46718ed04121d3d71a9a5c5292d4962f1812145c/livingproof_scenario_parameters-3.3.11.tar.gz", hash = "sha256:2ae2cd71eeb70acc7274e79d9ce926ffcc57f00114095ca67222f0da2299f5e3", size = 15110, upload-time = "2026-12-05T02:21:58.93Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b4/66/27eee26727e5a51f23d713f321af08b3e42c5a047eafb8edfb9b5e80ec58/livingproof_scenario_parameters-3.3.17.tar.gz", hash = "sha256:d8fcd7b411d72f0da3f34398eb334f05b3af63e3b3ddecc0d390351be8302aea", size = 15099, upload-time = "2026-12-06T10:51:46.408Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b8/32/bec65b65d0850e839e0d201c951c576cfa3cac2f17349504921ba3da33ca/livingproof_scenario_parameters-3.3.11-py3-none-any.whl", hash = "sha256:7dfcdb19017fd37aada31b503afa373904210399a0ff52b90c6b3ffc52f2473b", size = 15912, upload-time = "2026-12-05T02:21:57.926Z" },
+    { url = "https://files.pythonhosted.org/packages/20/08/daed378f473d0316116d00103178431484b5a0fa96900693b84698df807d/livingproof_scenario_parameters-3.3.17-py3-none-any.whl", hash = "sha256:3038c86e9fe102690ca8238291ac2250c284251b8361f27c47b9b127525730d6", size = 15911, upload-time = "2026-12-06T10:51:45.442Z" },
 ]
 
 [[package]]
@@ -415,16 +416,16 @@ dev = [
     { name = "zensical", specifier = ">=0.0.73" },
 ]
 robots = [
-    { name = "livingproof-booster-t1", git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1?tag=v2.4.11" },
-    { name = "livingproof-unitree-g1", git = "https://github.com/Living-Proof-Labs/livingproof-unitree-g1?tag=v2.6.1" },
-    { name = "livingproof-unitree-go1", git = "https://github.com/Living-Proof-Labs/livingproof-unitree-go1?tag=v2.4.9" },
+    { name = "livingproof-booster-t1", git = "https://github.com/Living-Proof-Labs/livingproof-booster-t1?tag=v2.4.21" },
+    { name = "livingproof-unitree-g1", git = "https://github.com/Living-Proof-Labs/livingproof-unitree-g1?tag=v2.6.11" },
+    { name = "livingproof-unitree-go1", git = "https://github.com/Living-Proof-Labs/livingproof-unitree-go1?tag=v2.4.17" },
 ]
 torch = [{ name = "torch", specifier = ">=2.15.0", index = "https://download.pytorch.org/whl/cpu" }]
 
 [[package]]
 name = "livingproof-unitree-g1"
 version = "0.1.0"
-source = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-g1?tag=v2.6.1#717e8a055906cae437e00f2d27e6c994d42b0140" }
+source = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-g1?tag=v2.6.11#db3cbee255a5de1dcf3fb762f4cebe1dd6671ed7" }
 dependencies = [
     { name = "imageio", extra = ["ffmpeg"] },
     { name = "jsonschema" },
@@ -437,7 +438,7 @@ dependencies = [
 [[package]]
 name = "livingproof-unitree-go1"
 version = "0.1.0"
-source = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-go1?tag=v2.4.9#bc07d2cc387b988a7fbb0dd2febcd832bd46fd3b" }
+source = { git = "https://github.com/Living-Proof-Labs/livingproof-unitree-go1?tag=v2.4.17#43e9e792cd7fed2bd0c749e1475f3a3e78bd84d3" }
 dependencies = [
     { name = "imageio", extra = ["ffmpeg"] },
     { name = "jsonschema" },
