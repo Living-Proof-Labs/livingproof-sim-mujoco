@@ -320,6 +320,7 @@ dependencies = [
 name = "livingproof-common"
 version = "1.0.81"
 source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7c/6e/f926932fe2fdb359242bf48b237401ce86b038b894a74226f13617d0fcf4/livingproof_common-1.0.81.tar.gz", hash = "sha256:3811e394253fa5c5b785c66e51d7a8e662071ec53c43952f26b7b10c74f2ff70", size = 131133, upload-time = "2026-12-05T02:36:47.604Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/9d/98/507d90cdf23e145fa2c4a0dab7d275c524944e1769249058bd684326997d/livingproof_common-1.0.81-py3-none-any.whl", hash = "sha256:21fc433cbdab7da54bc7cf753cd4c5a5aa66be8e80fdbd241307c7d9026f21b4", size = 10214, upload-time = "2026-12-05T02:36:46.331Z" },
 ]
