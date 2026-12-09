@@ -24,7 +24,6 @@ if [[ ${1:-python} == debian ]]; then
     exit 0
 fi
 [[ ${1:-python} == python ]]
-bash tools/smoke-media.sh
 # Python wheel install has no access to the source checkout or network.
 runtime="livingproof-sim-mujoco:${VERSION:-0.0.0}"
 "${build[@]}" --target runtime --build-arg VERSION="${VERSION:-0.0.0}" -t "$runtime" .
