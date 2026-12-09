@@ -5,9 +5,6 @@
   "context.html": [
     "build-context"
   ],
-  "evidence.html": [
-    "verification-record"
-  ],
   "features.html": [
     "feature-scenarios",
     "test_falling_body_advances",

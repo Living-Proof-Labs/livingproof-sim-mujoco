@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Guard against reintroducing robot, controller, evidence, media, or grading coupling."""
+
+from __future__ import annotations
+
+import ast
+import fnmatch
+from pathlib import Path
+import re
+import tomllib
+
+from packaging.requirements import Requirement
+
+ROOT = Path(__file__).resolve().parents[1]
+PKG = ROOT / "src" / "livingproof_sim_mujoco"
+
+FORBIDDEN_PATHS = (
+    "evidence.py",
+    "binding.py",
+    "media.py",
+    "observations.py",
+    "policy.py",
+    "adapters.py",
+    "robot_topics.py",
+    "walk.py",
+    "scenario.py",
+    "sources.py",
+    "pins.py",
+    "scenarios",
+    "compat",
+)
+
+FORBIDDEN_IMPORT_PATTERNS = (
+    "livingproof_unitree_g1",
+    "livingproof_unitree_go1",
+    "livingproof_booster_t1",
+    "lpl_*",
+    "livingproof_robot",
+    "livingproof_evaluator*",
+    "livingproof_verifier*",
+    "livingproof_scenario_parameters",
+    "onnxruntime",
+    "onnx",
+    "torch",
+    "mcap",
+    "imageio",
+)
+
+FORBIDDEN_TEXT = (
+    "capability-verifier",
+    "capability verifier",
+    "verification-reports",
+    "capability-report",
+    "livingproof-verification",
+    "unitree-foxglove-sdk",
+    "livingproof-hallway-evidence",
+    "livingproof-observation-binding",
+    "livingproof-hallway-observation",
+)
+
+
+def _norm(name: str) -> str:
+    return re.sub(r"[-_]+", "_", name.strip().lower())
+
+
+def _matches_forbidden_name(name: str) -> bool:
+    norm = _norm(name)
+    return any(fnmatch.fnmatch(norm, pat) for pat in FORBIDDEN_IMPORT_PATTERNS)
+
+
+def _imported_roots(tree: ast.AST) -> set[str]:
+    roots: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                roots.add(alias.name.split(".")[0])
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                roots.add(node.module.split(".")[0])
+            for alias in node.names:
+                roots.add(alias.name.split(".")[0])
+    return roots
+
+
+def test_forbidden_files_and_directories_do_not_exist():
+    existing = [rel for rel in FORBIDDEN_PATHS if (PKG / rel).exists()]
+    assert existing == [], f"Forbidden coupled paths still exist: {existing}"
+
+
+def test_no_forbidden_imports_in_src_or_tools():
+    hits: dict[str, list[str]] = {}
+    for folder in (ROOT / "src", ROOT / "tools"):
+        for path in sorted(folder.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            bad = sorted(name for name in _imported_roots(tree) if _matches_forbidden_name(name))
+            if bad:
+                hits[path.relative_to(ROOT).as_posix()] = bad
+    assert hits == {}, f"Forbidden imports found: {hits}"
+
+
+def test_pyproject_has_no_forbidden_dependencies_groups_or_extras():
+    data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    project = data.get("project", {})
+    optional = project.get("optional-dependencies", {})
+    groups = data.get("dependency-groups", {})
+    sources = data.get("tool", {}).get("uv", {}).get("sources", {})
+
+    forbidden_keys = {"robots", "torch", "media"}
+    assert not (forbidden_keys & set(optional)), f"Forbidden extras: {set(optional)}"
+    assert not (forbidden_keys & set(groups)), f"Forbidden groups: {set(groups)}"
+
+    def _req_names(items: list) -> list[str]:
+        out = []
+        for item in items:
+            if isinstance(item, str):
+                out.append(Requirement(item).name)
+        return out
+
+    all_names: list[str] = []
+    all_names.extend(_req_names(project.get("dependencies", [])))
+    for reqs in optional.values():
+        all_names.extend(_req_names(reqs))
+    for reqs in groups.values():
+        all_names.extend(_req_names(reqs))
+    all_names.extend(sources.keys())
+
+    bad = sorted({name for name in all_names if _matches_forbidden_name(name)})
+    assert bad == [], f"Forbidden names in pyproject.toml: {bad}"
+
+
+def test_no_forbidden_coupled_strings_in_repo_files():
+    files: list[Path] = []
+    for folder in (ROOT / "src", ROOT / "tools", ROOT / ".github"):
+        if folder.exists():
+            files.extend(p for p in folder.rglob("*") if p.is_file())
+    files.extend(sorted(ROOT.glob("Taskfile*.yml")))
+
+    hits: dict[str, list[str]] = {}
+    for path in sorted(set(files)):
+        try:
+            text = path.read_text(encoding="utf-8").lower()
+        except UnicodeDecodeError:
+            continue
+        found = [needle for needle in FORBIDDEN_TEXT if needle in text]
+        if found:
+            hits[path.relative_to(ROOT).as_posix()] = found
+    assert hits == {}, f"Forbidden coupled references found: {hits}"

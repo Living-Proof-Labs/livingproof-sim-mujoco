@@ -12,7 +12,6 @@ from pathlib import Path
 
 from packaging.requirements import Requirement
 from packaging.version import Version
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 # What the robot repositories pin today (2.5.4) and the neighbours Renovate moves them to.
@@ -77,35 +76,14 @@ def test_renovate_updates_the_numpy_lock_instead_of_rewriting_the_range_to_a_pin
     assert matching[0]["rangeStrategy"] == "update-lockfile"
 
 
-def test_renovate_updates_the_pillow_lock_instead_of_rewriting_the_range_to_a_pin():
-    """The same update-lockfile choice as numpy (#238): keep the floor, refresh the lock."""
-    rules = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))["packageRules"]
-    matching = [
-        rule
-        for rule in rules
-        if "pillow" in rule.get("matchPackageNames", [])
-        and "pep621" in rule.get("matchManagers", [])
-        and "project.optional-dependencies" in rule.get("matchDepTypes", [])
-    ]
-    assert len(matching) == 1
-    assert matching[0]["rangeStrategy"] == "update-lockfile"
-
-
-@pytest.mark.parametrize("package", ["numpy", "pillow"])
-def test_no_later_renovate_rule_overrides_the_range_strategy(package):
+def test_no_later_renovate_rule_overrides_the_range_strategy():
     """Renovate applies packageRules in order; a later rule could set pin again."""
     rules = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))["packageRules"]
-    index = next(i for i, rule in enumerate(rules) if package in rule.get("matchPackageNames", []))
+    index = next(i for i, rule in enumerate(rules) if "numpy" in rule.get("matchPackageNames", []))
     for rule in rules[index + 1 :]:
         names = rule.get("matchPackageNames")
-        touches = names is None or package in names
+        touches = names is None or "numpy" in names
         assert not (touches and "rangeStrategy" in rule), rule.get("description")
-
-
-@pytest.mark.parametrize("extra", ["torch", "media"])
-def test_no_extra_adds_another_numpy_pin(extra):
-    extras = _project()["project"]["optional-dependencies"][extra]
-    assert [item for item in extras if Requirement(item).name == "numpy"] == []
 
 
 def test_the_range_tests_run_in_the_ci_test_task():

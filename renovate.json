@@ -5,24 +5,10 @@
   "enabledManagers": ["github-actions", "dockerfile", "docker-compose", "npm", "pip-compile", "custom.regex", "renovate-config", "pep621", "devcontainer"],
   "packageRules": [
     {
-      "description": "Keep the media extra's reviewed Pillow security floor (#124) a range in the built wheel. The preset's rangeStrategy pin rewrote >=13.0.0 to ==13.0.0 (#197, #201). update-lockfile leaves the range alone and refreshes the lock inside it (#238); the floor is raised only by reviewed changes, and tests/test_wheel_metadata.py guards it.",
-      "matchManagers": ["pep621"],
-      "matchDepTypes": ["project.optional-dependencies"],
-      "matchPackageNames": ["pillow"],
-      "rangeStrategy": "update-lockfile"
-    },
-    {
       "description": "Keep numpy a range in the built wheel (#236). An exact pin here makes every robot repository that pins its own numpy unresolvable whenever the two differ. update-lockfile leaves the range alone and refreshes the lock inside it (#238); the floor is raised only by a reviewed change, and tests/test_numpy_range.py guards the range and the lock.",
       "matchManagers": ["pep621"],
       "matchDepTypes": ["project.dependencies"],
       "matchPackageNames": ["numpy"],
-      "rangeStrategy": "update-lockfile"
-    },
-    {
-      "description": "Keep the media extra's imageio, imageio-ffmpeg and mcap ranges in the built wheel (#245). The preset's rangeStrategy pin rewrote imageio>=2.34 to ==2.37.0 (#197), and the robot repositories, which pin imageio[ffmpeg] themselves, could no longer resolve any later release. update-lockfile leaves the ranges alone and refreshes the lock inside them; tests/test_media_extra_ranges.py guards the ranges and the lock.",
-      "matchManagers": ["pep621"],
-      "matchDepTypes": ["project.optional-dependencies"],
-      "matchPackageNames": ["imageio", "imageio-ffmpeg", "mcap"],
       "rangeStrategy": "update-lockfile"
     }
   ]

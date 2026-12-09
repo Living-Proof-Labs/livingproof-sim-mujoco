@@ -316,27 +316,14 @@ env:
 
 commands:
  - uv run --no-sync pytest tests/test_cli.py --junitxml=artifacts/tests.xml
- - uv run --no-sync pytest tests/test_tasks.py tests/test_mcap_cli_pin.py --junitxml=artifacts/tasks.xml
- - uv run --no-sync pytest tests/test_wheel_metadata.py tests/test_numpy_range.py tests/test_media_extra_ranges.py tests/test_robot_pins_admitted.py tests/test_renovate_internal_pypi.py --junitxml=artifacts/wheel-metadata.xml
- - uv run --no-sync pytest tests/test_policy.py --junitxml=artifacts/policy.xml
+ - uv run --no-sync pytest tests/test_tasks.py tests/test_no_coupling.py --junitxml=artifacts/tasks.xml
+ - uv run --no-sync pytest tests/test_wheel_metadata.py tests/test_numpy_range.py tests/test_renovate_internal_pypi.py --junitxml=artifacts/wheel-metadata.xml
  - uv run --no-sync pytest -v tests/test_hallway.py tests/test_world_format_0_3.py tests/test_world_format_0_3_review.py --junitxml=artifacts/hallway.xml
- - uv run --no-sync pytest tests/test_observations.py --junitxml=artifacts/observations.xml
  - uv run --no-sync pytest tests/test_contract.py --junitxml=artifacts/contract.xml
- - uv run --no-sync pytest tests/test_installed_adapter_commit.py --junitxml=artifacts/installed-adapter.xml
- - uv run --no-sync pytest tests/test_pins.py tests/test_pins_review.py --junitxml=artifacts/pins.xml
  - uv run --no-sync pytest tests/test_guidelines_pins.py --junitxml=artifacts/guidelines-pins.xml
  - uv run --no-sync pytest tests/test_verification_gate.py --junitxml=artifacts/verification-gate.xml
- - MUJOCO_GL=egl uv run --no-sync pytest tests/test_evidence.py --junitxml=artifacts/evidence.xml
- - uv run --no-sync pytest tests/test_trial_exception.py --junitxml=artifacts/trial-exception.xml
- - uv run --no-sync pytest tests/test_declared_hashes.py tests/test_declared_profile_hashes_review.py tests/test_declared_hashes_real_runs.py --junitxml=artifacts/declared-hashes.xml
- - uv run --no-sync pytest tests/test_fit_width.py --junitxml=artifacts/fit-width.xml
- - uv run --no-sync pytest tests/test_scenario_sources.py tests/test_scenario_supported.py tests/test_declared_world_review.py tests/test_parameters_digest.py tests/test_world_single_read.py --junitxml=artifacts/scenario-sources.xml
- - uv run --no-sync pytest tests/test_compose.py tests/test_locked_source_review.py --junitxml=artifacts/compose.xml
- - uv run --no-sync pytest tests/test_world_parity.py --junitxml=artifacts/parity.xml
- - uv run --no-sync pytest tests/test_walk_corner.py --junitxml=artifacts/walk-corner.xml
- - MUJOCO_GL=osmesa REQUIRE_SCENARIO=1 uv run --no-sync pytest -v tests/test_media.py tests/test_media_binding.py tests/test_media_split.py tests/test_media_split_verification.py tests/test_robot_topics.py tests/test_robot_topics_verification.py tests/test_robot_topics_model_copy.py tests/test_robot_topics_model_arrays.py tests/test_robot_topics_returns.py tests/test_repo_url.py tests/test_manifest_limits.py tests/test_manifest_command_speed.py tests/test_command_speed_refusal.py --junitxml=artifacts/media.xml
- - uv run --no-sync pytest tests/test_walk_scene_measure.py tests/test_cpu_dispatch.py tests/test_release_workflow.py tests/test_release_boundary.py tests/test_prepare_pypi.py tests/test_deploy_freshness_auth.py tests/test_test_results.py tests/test_test_results_review.py tests/test_docs_catchup.py tests/test_release_commit_env.py --junitxml=artifacts/other.xml
- - uv run --no-sync pytest tests/test_lock_cli_review.py tests/test_go1_pin_review.py tests/test_g1_pin_review.py tests/test_t1_pin_review.py tests/test_installed_archive.py --junitxml=artifacts/lock-cli.xml
+ - uv run --no-sync pytest tests/test_compose.py --junitxml=artifacts/compose.xml
+ - uv run --no-sync pytest tests/test_cpu_dispatch.py tests/test_release_workflow.py tests/test_release_boundary.py tests/test_prepare_pypi.py tests/test_deploy_freshness_auth.py tests/test_test_results.py tests/test_test_results_review.py tests/test_docs_catchup.py tests/test_release_commit_env.py tests/test_installed_archive.py --junitxml=artifacts/other.xml
 ```
 
 ### `task -t Taskfile.runtime.yml verify`

@@ -331,13 +331,14 @@ def place(robot, name: str, world: dict, spawn: str, start_offset=None):
     Returns ``(model, data, ctrl, wall names)``. The policy is the caller's:
     this function does not step.
     """
-    from livingproof_sim_mujoco import evidence as ev
-
     scene, spec, directory = _scene_and_spec(robot, name)
     model, walls = attach_world(scene.model, world, spec, directory)
     scene.model = model
     ctrl = robot.controller(name, scene)
     data = mujoco.MjData(model)
-    ev.nominal_start(robot, model, data, ctrl, spawn, start_offset)
+    if start_offset is None:
+        robot.initial_state(model, data, ctrl, spawn)
+    else:
+        robot.initial_state(model, data, ctrl, spawn, start_offset=start_offset)
     require_composed(model, data, world, spawn, robot.base_body(name))
     return model, data, ctrl, walls

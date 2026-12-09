@@ -24,33 +24,9 @@ def metadata(tmp_path_factory):
         return email.message_from_bytes(archive.read(name))
 
 
-def test_media_requires_patched_pillow_in_built_wheel(metadata):
-    requirements = [Requirement(r) for r in metadata.get_all("Requires-Dist")]
-    pillow = [r for r in requirements if r.name.lower() == "pillow"]
-    assert len(pillow) == 1
-    requirement = pillow[0]
-    assert str(requirement.specifier) == ">=13.0.0"
-    assert "13.0.0" in requirement.specifier
-    assert "11.3.0" not in requirement.specifier
-    assert "12.3.0" not in requirement.specifier
-    for platform in ("linux", "darwin", "win32"):
-        for python in ("3.11", "3.12", "3.13", "3.14"):
-            environment = {"sys_platform": platform, "python_version": python}
-            assert requirement.marker.evaluate({**environment, "extra": "media"})
-            for extra in ("", "torch"):
-                assert not requirement.marker.evaluate({**environment, "extra": extra})
-
-
-def test_media_stays_optional_and_python_support_is_unchanged(metadata):
+def test_python_support_and_no_optional_extras(metadata):
     assert metadata["Requires-Python"] == ">=3.11"
-    requirements = [Requirement(r) for r in metadata.get_all("Requires-Dist")]
-    media = {"pillow", "imageio", "imageio-ffmpeg", "mcap"}
-    assert media <= {r.name.lower() for r in requirements}
-    for requirement in requirements:
-        if requirement.name.lower() in media:
-            assert requirement.marker is not None
-            assert requirement.marker.evaluate({"extra": "media"})
-            assert not requirement.marker.evaluate({"extra": ""})
+    assert metadata.get_all("Provides-Extra") is None
 
 
 def test_built_wheel_requires_a_numpy_range_robot_repos_can_resolve(metadata):
@@ -62,19 +38,6 @@ def test_built_wheel_requires_a_numpy_range_robot_repos_can_resolve(metadata):
     for version in ("2.4.6", "2.5.4", "2.5.5"):
         assert specifier.contains(version), version
     assert not specifier.contains("3.0.0")
-
-
-def test_specs_runtime_requirement_uses_the_registry(metadata):
-    project = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text())
-    dependencies = map(Requirement, project["project"]["dependencies"])
-    (declared,) = [
-        value for value in dependencies if value.name == "livingproof-scenario-parameters"
-    ]
-    requirements = map(Requirement, metadata.get_all("Requires-Dist"))
-    (specs,) = [value for value in requirements if value.name == declared.name]
-    assert specs == declared
-    assert specs.url is None
-    assert specs.marker is None
 
 
 def test_common_build_and_runtime_use_same_pypi_requirement(metadata):
