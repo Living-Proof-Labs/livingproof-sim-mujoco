@@ -225,13 +225,11 @@ def test_pages_builds_only_after_release_and_checks_uploaded_bytes():
     steps = deploy["steps"]
     runs = [s.get("run", "") for s in steps]
     guard = next(i for i, run in enumerate(runs) if "python3 tools/released_manual.py\n" in run)
-    build = runs.index("task docs")
-    check = runs.index("python3 tools/released_manual.py --site")
-    upload = next(i for i, s in enumerate(steps) if s.get("id") == "pages-artifact")
-    assert guard < build < runs.index("task test:docs") < check < upload
-    artifact = steps[upload]["with"]["name"]
-    assert "needs.docs-plan.outputs.version" in artifact and "github.sha" in artifact
-    assert steps[-1]["with"]["artifact_name"] == artifact
+    build = next(i for i, s in enumerate(steps) if s.get("id") == "build-manual")
+    assert "build-manual@" in steps[build]["uses"]
+    assert guard < build
+    artifact = steps[-1]["with"]["artifact_name"]
+    assert artifact == "${{ steps.build-manual.outputs.artifact-name }}"
     assert steps[0]["with"]["ref"] == "${{ needs.docs-plan.outputs.tag }}"
     # Delivery retry has no release mutation and never needs the writer rerun.
     assert not any("gh release " in run or "git tag " in run for run in runs)
@@ -370,24 +368,24 @@ def _run_pages_step(name, root, **env):
 def test_pages_readback_uses_current_id_and_attempt_name_with_bounded_native_retries():
     deploy = _workflow_jobs()["deploy-docs"]
     steps = deploy["steps"]
-    upload = next(s for s in steps if s.get("id") == "pages-artifact")
-    assert "upload-artifact@" in upload["uses"]
-    assert upload["with"]["path"] == "${{ runner.temp }}/artifact.tar"
-    assert upload["with"]["name"] == steps[-1]["with"]["artifact_name"]
+    build = next(s for s in steps if s.get("id") == "build-manual")
+    assert "build-manual@" in build["uses"]
+    expected_name = "${{ steps.build-manual.outputs.artifact-name }}"
+    assert expected_name == steps[-1]["with"]["artifact_name"]
     guard = _pages_step("Require matching ID and name readback of the exact tar")
     assert (
-        steps.index(upload)
+        steps.index(build)
         < steps.index(guard)
         < steps.index(_pages_step("Check current main inside deployment lock"))
     )
-    assert guard["env"]["EXPECTED_TAR"] == "${{ steps.pages-package.outputs.tar-sha256 }}"
-    assert guard["env"]["EXPECTED_NAME"] == upload["with"]["name"]
+    assert guard["env"]["EXPECTED_TAR"] == "${{ steps.build-manual.outputs.tar-sha256 }}"
+    assert guard["env"]["EXPECTED_NAME"] == expected_name
     assert _pages_step("Require a valid Pages artifact ID")["env"]["UPLOADED_ID"] == (
-        "${{ steps.pages-artifact.outputs.artifact-id }}"
+        "${{ steps.build-manual.outputs.artifact-id }}"
     )
     for route, selector, expected in [
-        ("id", "artifact-ids", "${{ steps.pages-artifact.outputs.artifact-id }}"),
-        ("name", "name", upload["with"]["name"]),
+        ("id", "artifact-ids", "${{ steps.build-manual.outputs.artifact-id }}"),
+        ("name", "name", expected_name),
     ]:
         first = next(s for s in steps if s.get("id") == f"pages-{route}-first")
         retry = next(s for s in steps if s.get("id") == f"pages-{route}-retry")
@@ -408,36 +406,6 @@ def test_pages_readback_uses_current_id_and_attempt_name_with_bounded_native_ret
     assert {s["if"] for s in pauses} == {
         f"steps.pages-{route}-first.outcome == 'failure'" for route in ("id", "name")
     }
-
-
-def test_pages_package_hashes_only_the_actual_html_tar(tmp_path):
-    import hashlib
-    import tarfile
-
-    html = tmp_path / "artifacts/manual/html"
-    html.mkdir(parents=True)
-    (html / "index.html").write_text("verified manual")
-    (html / ".nojekyll").touch()
-    output = tmp_path / "outputs"
-    result = _run_pages_step(
-        "Package the verified Pages HTML",
-        tmp_path,
-        RUNNER_TEMP=str(tmp_path),
-        GITHUB_OUTPUT=str(output),
-    )
-    assert result.returncode == 0, result.stderr
-    archive = tmp_path / "artifact.tar"
-    assert output.read_text() == f"tar-sha256={hashlib.sha256(archive.read_bytes()).hexdigest()}\n"
-    with tarfile.open(archive) as package:
-        assert sorted(package.getnames()) == [".", "./.nojekyll", "./index.html"]
-    (html / "linked").symlink_to(output)
-    result = _run_pages_step(
-        "Package the verified Pages HTML",
-        tmp_path,
-        RUNNER_TEMP=str(tmp_path),
-        GITHUB_OUTPUT=str(output),
-    )
-    assert result.returncode != 0
 
 
 def test_pages_readback_rejects_stale_mismatched_and_missing_data(tmp_path):

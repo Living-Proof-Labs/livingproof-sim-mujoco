@@ -153,6 +153,40 @@ commands:
  - bash tools/run-task.sh docs:reference
 ```
 
+### `task manual:build`
+
+```text
+task: manual:build
+
+Build the repository manual
+
+commands:
+ - .venv-docs/bin/python tools/manual/build.py
+```
+
+### `task manual:setup`
+
+```text
+task: manual:setup
+
+Install hash-locked manual tools in an isolated environment
+
+commands:
+ - uv venv --python 3.12 .venv-docs
+ - uv pip sync --python .venv-docs/bin/python --require-hashes tools/manual/requirements.lock
+```
+
+### `task manual:verify`
+
+```text
+task: manual:verify
+
+Verify the built repository manual
+
+commands:
+ - .venv-docs/bin/python -m pytest tools/manual/tests -q --junitxml=artifacts/manual/tests.xml
+```
+
 ### `task smoke:debian`
 
 ```text
