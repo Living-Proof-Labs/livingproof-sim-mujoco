@@ -185,11 +185,11 @@ def test_catchup_deploy_uses_shared_build_manual_after_release_guard():
     jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
     steps = jobs["deploy-docs"]["steps"]
     guard = next(
-        i for i, step in enumerate(steps) if "python3 tools/released_manual.py" in (step.get("run") or "")
+        i
+        for i, step in enumerate(steps)
+        if "python3 tools/released_manual.py" in (step.get("run") or "")
     )
-    build = next(
-        i for i, step in enumerate(steps) if "build-manual@" in str(step.get("uses", ""))
-    )
+    build = next(i for i, step in enumerate(steps) if "build-manual@" in str(step.get("uses", "")))
     assert guard < build
 
 
