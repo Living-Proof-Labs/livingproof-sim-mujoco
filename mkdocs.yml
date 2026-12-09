@@ -13,14 +13,12 @@ nav:
   - Reference:
       - Commands: command.md
       - Tasks: tasks.md
-      - Policy runner: policy.md
       - Hallway adapter: hallway.md
   - Scenarios and results: features.md
   - Verification: verification.md
   - Contribute: contribute.md
   - Version and source: context.md
   - License: license.md
-  - Historical evidence: evidence.md
 theme:
   name: zensical
   custom_dir: tools/theme

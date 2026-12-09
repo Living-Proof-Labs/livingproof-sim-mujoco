@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import mujoco
@@ -12,7 +13,16 @@ import pytest
 
 from livingproof_sim_mujoco import compose, hallway
 from livingproof_sim_mujoco.scene import place_pose
-from livingproof_sim_mujoco.walk import initial_state
+
+
+def initial_state(model, data, ctrl, spawn, *, start_offset=None):
+    del start_offset
+    data.qpos[:] = ctrl.initial_qpos
+    pos, yaw = place_pose(model, spawn)
+    data.qpos[0], data.qpos[1] = pos[0], pos[1]
+    data.qpos[3:7] = [math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)]
+    mujoco.mj_forward(model, data)
+
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = (

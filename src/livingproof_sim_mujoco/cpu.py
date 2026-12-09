@@ -36,19 +36,6 @@ def host_cpus() -> dict:
     }
 
 
-def one_torch_thread() -> None:
-    """One torch intra-op thread in this process, once torch is installed.
-
-    Identical trials stay on one kernel schedule. A process without torch (an ONNX
-    policy, for example) is unchanged.
-    """
-    try:
-        import torch
-    except ImportError:
-        return
-    torch.set_num_threads(1)
-
-
 def pin() -> None:
     """Set the pinned dispatch. torch reads it once, at import: if torch is already loaded
     with other settings, refuse rather than produce host-dependent observations."""

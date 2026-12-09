@@ -127,19 +127,8 @@ jobs:
         run: |
           bash tools/run-packaging.sh uv build --out-dir dist-arm64
           bash tools/run-packaging.sh bash tools/check-archives.sh dist-arm64
-      - name: Real physics and recording tests in the shared image
+      - name: Real physics tests in the shared image
         run: bash tools/run-packaging.sh bash tools/shared-image-physics.sh
-      - name: Zero-command stand and evidence tests on arm64 (EGL)
-        run: docker compose run --rm tooling sh -c 'MUJOCO_GL=egl uv run --no-sync pytest tests/test_evidence.py --junitxml=artifacts/evidence.xml'
-      - name: Scenario limit, command speed and refusal tests on arm64 (real runner required)
-        run: docker compose run --rm tooling sh -c 'MUJOCO_GL=egl REQUIRE_SCENARIO=1 uv run --no-sync pytest -v tests/test_manifest_limits.py tests/test_manifest_command_speed.py tests/test_command_speed_refusal.py --junitxml=artifacts/limits.xml'
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: mujoco-evidence-arm64-${{ github.run_attempt }}
-          path: artifacts/
-          retention-days: 14
-          if-no-files-found: error
   publish-tests:
     needs: [verify, test-arm64]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -167,23 +156,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python3 tools/test_results.py --name "MuJoCo tests (amd64)" --path '*.xml' --root reports
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: ${{ !cancelled() }}
-        with:
-          name: mujoco-evidence-arm64-${{ github.run_attempt }}
-          path: reports-arm64
-      - name: Publish completed arm64 test check
-        if: ${{ !cancelled() }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 tools/test_results.py --name "MuJoCo tests (arm64)" --path 'evidence.xml' --root reports-arm64
-      - name: Publish completed arm64 limit test check
-        if: ${{ !cancelled() }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 tools/test_results.py --name "MuJoCo limit tests (arm64)" --path 'limits.xml' --root reports-arm64
   docs-plan:
     needs: [verify, release, assemble, release-boundary]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.result == 'success' }}

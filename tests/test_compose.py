@@ -8,7 +8,6 @@ from pathlib import Path
 
 import mujoco
 import pytest
-from locked_source import lock_pinning, locked_robot_source
 
 from livingproof_sim_mujoco import compose, hallway
 
@@ -71,103 +70,6 @@ def test_unknown_world_is_unsupported():
         compose.vendored_world({"world": {"id": "not-a-world", "version": "0.1.0"}})
 
 
-def _checkout(package: str) -> Path:
-    """Source tree of the locked robot tag. The installed wheel does not ship pins or models.
-
-    The checkout commit has to be the revision ``uv.lock`` records for that tag.
-    """
-    import shutil
-    import subprocess
-
-    tag, expected = locked_robot_source(package)
-    dest = Path("/tmp/livingproof-world-parity") / f"{package}-{tag}"
-
-    def head() -> str:
-        if not dest.exists():
-            return ""
-        found = subprocess.run(
-            ["git", "-C", str(dest), "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        return found.stdout.strip() if found.returncode == 0 else ""
-
-    if not (dest / "pins.json").is_file() or head() != expected:
-        if dest.exists():
-            shutil.rmtree(dest)
-        subprocess.run(
-            [
-                "git",
-                "clone",
-                "--depth",
-                "1",
-                "--branch",
-                tag,
-                f"https://github.com/Living-Proof-Labs/{package}.git",
-                str(dest),
-            ],
-            check=True,
-        )
-    got = head()
-    if got != expected:
-        raise AssertionError(f"{package} checkout {got} is not the uv.lock revision {expected}")
-    return dest
-
-
-@pytest.mark.parametrize(
-    ("tag", "commit"),
-    [
-        ("v9.9.9", "a" * 40),
-        ("v4.5.6", "b" * 40),
-        ("release-7", "c" * 40),
-    ],
-)
-def test_locked_robot_revision_follows_the_lock(tag, commit):
-    """The revision check returns the tag and commit the lock records.
-
-    The previous check matched only ``tag=v2.0.0`` and raised ``uv.lock has no
-    v2.0.0 source revision`` for every other pin. These locks use other
-    revisions, and the checkout has to follow them.
-    """
-    package = "livingproof-unitree-g1"
-    assert locked_robot_source(package, lock_pinning(package, tag, commit)) == (tag, commit)
-
-
-@pytest.mark.parametrize(
-    ("adapter", "package"),
-    [
-        ("lpl_g1.adapter:ROBOT", "livingproof-unitree-g1"),
-        ("lpl_go1.adapter:ROBOT", "livingproof-unitree-go1"),
-        ("lpl_t1.adapter:ROBOT", "livingproof-booster-t1"),
-    ],
-)
-def test_v2_robot_starts_at_the_world_place_between_the_walls(adapter, package):
-    """Each pinned v2 robot: hallway walls are in the model and the base is not at the origin."""
-    from livingproof_sim_mujoco.evidence import adapter as load
-    from livingproof_sim_mujoco.pins import fetch
-
-    robot = load(adapter)
-    robot.root = _checkout(package)
-    fetch(robot.root)
-    world, _digest, _path = compose.vendored_world(
-        {"world": {"id": "hallway-open", "version": "0.1.0"}}
-    )
-    place = next(p for p in world["places"] if p["name"] == "spawn-entrance")
-    for offered in robot.robot()["configurations"]:
-        name = offered["name"]
-        model, data, _ctrl, walls = compose.place(robot, name, world, "spawn-entrance", None)
-        assert walls == ["wall-left", "wall-right"]
-        for wall_name in walls:
-            geom = model.geom(wall_name)
-            assert int(model.geom_contype[geom.id]) == 0
-            assert int(model.geom_conaffinity[geom.id]) == 0
-        base = data.xpos[model.body(robot.base_body(name)).id]
-        assert base[0] == pytest.approx(place["position"][0])
-        assert base[1] == pytest.approx(place["position"][1])
-        assert abs(float(base[0])) > 1.0  # spawn-entrance is not the origin
-
-
 def test_world_tag_or_commit_that_is_not_the_vendored_file_is_an_error():
     """A tag or commit that is not a release of the vendored file exits like world.sha256."""
     base = {"id": "hallway-open", "version": "0.1.0"}
@@ -224,9 +126,15 @@ def test_compose_restores_compile_and_ignores_another_thread():
             return "base"
 
         def initial_state(self, model, data, ctrl, spawn, *, start_offset=None):
-            from livingproof_sim_mujoco.walk import initial_state
+            import math
+            from livingproof_sim_mujoco.scene import place_pose
 
-            initial_state(model, data, ctrl, spawn, start_offset=start_offset)
+            del start_offset
+            data.qpos[:] = ctrl.initial_qpos
+            pos, yaw = place_pose(model, spawn)
+            data.qpos[0], data.qpos[1] = pos[0], pos[1]
+            data.qpos[3:7] = [math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)]
+            mujoco.mj_forward(model, data)
 
     errors = []
     stop = threading.Event()

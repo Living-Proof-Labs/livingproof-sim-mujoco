@@ -28,49 +28,6 @@ input or engine errors return 2. JSON includes actual steps, simulation time,
 first 16 initial/final qpos values, model dimensions, engine and build identity.
 Native warnings fail execution. XML includes resolve using MuJoCo's native loader.
 
-## Policy runner
-
-`OnnxPolicy` runs a published ONNX locomotion policy: the policy at its control rate
-(for example 50 Hz) and the joint PD inside every 500 Hz physics step. See
-[docs/policy.md](docs/policy.md).
-
-## Hallway observations
-
-`livingproof_sim_mujoco.hallway.observe` records one hallway-walk trial as
-evidence only (`livingproof-hallway-observation/2.0.0`): the base position trace,
-`max_abs_lateral` and `min_base_height` with their times, `exit_time`, and every
-wall contact with its start, end and depth. The walls are visual only, so a robot can
-move into and through them. Wall distance is the signed `mj_geomDistance` from every
-robot geom to the wall geoms (the clearance). A contact's depth is the wall intrusion:
-how far the farthest robot collision geom reaches past the wall's inner face, across the
-hallway. Only collision geometry counts (contype/conaffinity nonzero, an explicit contact
-pair, or the same geom group as those, which is how the G1 and Go1 mark their collision
-class); visual-only meshes never do. A geom counts for a wall only while it is alongside it (within the
-wall's x and z span, or overlapping it at its end), so a part past the wall's end is not in
-the wall. A body with no collision geom at all (the G1's
-shoulders, torso and pelvis, for example) falls back to its visual geoms so it is still
-measured; such bodies are listed in `wall_intrusion.geometry.visual_fallback_bodies` (and
-`bodies_without_collision_geoms`), summarized in the evidence `manifest.json` under
-`wall_intrusion`, and logged once per run at INFO level; a robot with no
-collision geom at all is refused.
-The trial ends `left_hallway` (with `left_hallway.via` naming the wall, or
-`exit-outside-segment`) as soon as any robot collision geom reaches past a wall's outer face, or
-when the base reaches the exit line with |y| above the half-width; only a crossing within
-the exit segment ends `crossed_exit`. Format 2.0.0 replaced 1.0.0's depth (a penetration
-distance that peaks and falls as a body passes through a thin wall) and added the
-`wall_intrusion` trace column, `left_hallway` and `wall_intrusion` fields. It applies no
-thresholds and decides no outcome. The capability verifier's evaluators do that.
-
-## Evidence media
-
-`python -m livingproof_sim_mujoco.media` re-runs an evidence trial and writes MCAP
-recordings and mp4 screencasts. Install the `media` extra. On Linux, importing
-`livingproof_sim_mujoco.media` sets `MUJOCO_GL` to `osmesa` when `DISPLAY` is unset
-or empty and `MUJOCO_GL` is not already set, so a headless machine can render
-without a window. A value already in the environment is left unchanged. macOS,
-Windows, and a Linux session that has `DISPLAY` set do not receive this default.
-See [Evidence media](docs/evidence.md) for the command.
-
 ## Development
 
 Docker and Task 3.54.0 are host prerequisites. `task setup`, `task verify`,
@@ -137,6 +94,4 @@ been exercised by these local container tests.
 
 Dependencies are declared with `>=` floors and hash-locked in uv.lock, which holds the tested versions (MuJoCo 3.17.0). numpy is a range (`>=2.4.6,<3`) so robot repositories that pin their own numpy can resolve against any simulator release; the lock holds one tested version.
 The engine wheel bundles the native engine. Shared identity uses the released
-[livingproof-common](https://pypi.org/project/livingproof-common/) (`pyproject.toml` declares a `>=` floor; uv.lock holds the tested version). Scenario resolution uses
-[livingproof-scenario-parameters 3.3.0](https://pypi.org/project/livingproof-scenario-parameters/3.3.0/).
-See docs/evidence.md for actual tested platforms and remaining release gates.
+[livingproof-common](https://pypi.org/project/livingproof-common/) (`pyproject.toml` declares a `>=` floor; uv.lock holds the tested version).

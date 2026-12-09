@@ -9,35 +9,17 @@ and its named places as sites, read back with ``place_pose`` from the compiled m
 from __future__ import annotations
 
 import math
-from pathlib import Path
 
 import mujoco
 import numpy as np
-
-from livingproof_sim_mujoco.compat.hallway import FROZEN_WORLD_PATH as WORLD
 
 PLACE = "place:"
 
 __all__ = [
     "PLACE",
-    "WORLD",
     "add_world",
-    "actuator_table",
-    "load_world",
     "place_pose",
-    "to_pd_torque",
 ]
-
-
-def load_world(root: Path, path: str | None = None) -> dict:
-    """Retired. The simulator supplies the world; the robot package does not."""
-    del root, path
-    raise SystemExit(
-        "INCOMPATIBLE: the simulator supplies the world from the vendored release named "
-        "by the caller's verification lock. The robot package does not. "
-        "Example: python -m livingproof_sim_mujoco.evidence "
-        "<adapter> <configuration> <out> --lock path/to/lock.json"
-    )
 
 
 def add_world(spec: mujoco.MjSpec, world: dict) -> list[str]:
@@ -62,25 +44,6 @@ def add_world(spec: mujoco.MjSpec, world: dict) -> list[str]:
         site.size = [0.03, 0.03, 0.03]
         site.rgba = [0.1, 0.6, 0.2, 0.5]
     return walls
-
-
-def actuator_table(model: mujoco.MjModel) -> tuple[dict[str, float], dict[str, tuple]]:
-    """Published <position> gains and control ranges, by actuator name."""
-    kp, ctrlrange = {}, {}
-    for i in range(model.nu):
-        name = model.actuator(i).name
-        kp[name] = float(model.actuator_gainprm[i][0])
-        ctrlrange[name] = tuple(float(v) for v in model.actuator_ctrlrange[i])
-    return kp, ctrlrange
-
-
-def to_pd_torque(spec: mujoco.MjSpec) -> None:
-    """Turn every <position> actuator into a <motor>; torque limits stay each joint's
-    actuatorfrcrange."""
-    for act in spec.actuators:
-        act.set_to_motor()
-        act.inheritrange = 0
-        act.ctrllimited = mujoco.mjtLimited.mjLIMITED_FALSE
 
 
 def place_pose(model: mujoco.MjModel, name: str) -> tuple[np.ndarray, float]:
