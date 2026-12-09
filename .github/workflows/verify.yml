@@ -219,54 +219,19 @@ jobs:
           mkdir -p artifacts
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > artifacts/release.json
           python3 tools/released_manual.py
-      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e
+      - id: build-manual
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@d942a5584df569dfb89e616a67ed9e32c36b64ae # v1.2.0
         with:
-          version: '3.54.0'
-      - name: Match checkout ownership
-        run: |
-          echo "LOCAL_UID=$(id -u)" >> "$GITHUB_ENV"
-          echo "LOCAL_GID=$(id -g)" >> "$GITHUB_ENV"
-      - run: task setup
-      - name: Reuse exact-release CLI evidence
-        if: needs.docs-plan.outputs.mode == 'release'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: release-evidence
-          path: artifacts/
-      - name: Produce CLI evidence from the checked-out release tag
-        if: needs.docs-plan.outputs.mode == 'catchup'
-        run: |
-          mkdir -p artifacts
-          docker compose run --rm tooling \
-            uv run --no-sync pytest tests/test_cli.py --junitxml=artifacts/tests.xml
-      - run: task docs
-      - run: task test:docs
-      - name: Verify the rendered release identity before upload
-        run: python3 tools/released_manual.py --site
-      - name: Package the verified Pages HTML
-        id: pages-package
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd artifacts/manual/html
-          test -f index.html
-          test -z "$(find . ! -type f ! -type d -print -quit)"
-          tar --dereference --hard-dereference -cf "$RUNNER_TEMP/artifact.tar" .
-          digest=$(sha256sum "$RUNNER_TEMP/artifact.tar")
-          echo "tar-sha256=${digest%% *}" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        id: pages-artifact
-        with:
-          name: github-pages-${{ needs.docs-plan.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/artifact.tar
-          retention-days: 1
-          if-no-files-found: error
+          mode: release
+          version: ${{ env.VERSION }}
+          release-tag: ${{ env.RELEASE_TAG }}
+          source-commit: ${{ env.RELEASE_COMMIT }}
       # Use the same-run Actions artifact client (like deploy-pages), not the REST index.
       # An exact ID and name must both resolve to the sealed Pages tar before deploying.
       - name: Require a valid Pages artifact ID
         shell: bash
         env:
-          UPLOADED_ID: ${{ steps.pages-artifact.outputs.artifact-id }}
+          UPLOADED_ID: ${{ steps.build-manual.outputs.artifact-id }}
         run: |
           [[ "$UPLOADED_ID" =~ ^[1-9][0-9]*$ ]]
       - name: Read exact Pages artifact by ID
@@ -274,7 +239,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          artifact-ids: ${{ steps.pages-artifact.outputs.artifact-id }}
+          artifact-ids: ${{ steps.build-manual.outputs.artifact-id }}
           path: ${{ runner.temp }}/mujoco-pages-id-first
       - name: Allow the ID lookup to settle
         if: steps.pages-id-first.outcome == 'failure'
@@ -284,14 +249,14 @@ jobs:
         if: steps.pages-id-first.outcome == 'failure'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          artifact-ids: ${{ steps.pages-artifact.outputs.artifact-id }}
+          artifact-ids: ${{ steps.build-manual.outputs.artifact-id }}
           path: ${{ runner.temp }}/mujoco-pages-id-retry
       - name: Read exact Pages artifact by name
         id: pages-name-first
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: github-pages-${{ needs.docs-plan.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
+          name: ${{ steps.build-manual.outputs.artifact-name }}
           path: ${{ runner.temp }}/mujoco-pages-name-first
       - name: Allow the name lookup to settle
         if: steps.pages-name-first.outcome == 'failure'
@@ -301,13 +266,13 @@ jobs:
         if: steps.pages-name-first.outcome == 'failure'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: github-pages-${{ needs.docs-plan.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
+          name: ${{ steps.build-manual.outputs.artifact-name }}
           path: ${{ runner.temp }}/mujoco-pages-name-retry
       - name: Require matching ID and name readback of the exact tar
         shell: bash
         env:
-          EXPECTED_TAR: ${{ steps.pages-package.outputs.tar-sha256 }}
-          EXPECTED_NAME: github-pages-${{ needs.docs-plan.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
+          EXPECTED_TAR: ${{ steps.build-manual.outputs.tar-sha256 }}
+          EXPECTED_NAME: ${{ steps.build-manual.outputs.artifact-name }}
           ID_READBACK: ${{ steps.pages-id-first.outcome == 'success' && steps.pages-id-first.outputs.download-path || steps.pages-id-retry.outputs.download-path }}
           NAME_READBACK: ${{ steps.pages-name-first.outcome == 'success' && steps.pages-name-first.outputs.download-path || steps.pages-name-retry.outputs.download-path }}
         run: |
@@ -336,7 +301,7 @@ jobs:
         id: deployment
         if: steps.fresh.outputs.deploy == 'true'
         with:
-          artifact_name: github-pages-${{ needs.docs-plan.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
+          artifact_name: ${{ steps.build-manual.outputs.artifact-name }}
   release-boundary:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
