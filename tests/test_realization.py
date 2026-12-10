@@ -267,6 +267,8 @@ def test_unknown_realization_key_is_unsupported(world, edit, feature):
     with pytest.raises(realization.Unsupported) as info:
         mjcf(world, realization=given)
     assert info.value.feature == feature
+    assert info.value.world_id == "hallway-open"  # not the old `fixture` name
+    assert not hasattr(info.value, "fixture")
 
 
 def test_nonzero_contact_margin_is_unsupported(world):
@@ -328,10 +330,88 @@ def _reset(model, data, settle):
     return _drive(model, data, 0.0, "x", settle, 0.0)
 
 
-def test_gravity_and_contacts_are_the_realizations(world, probe_model):
-    model, _ = probe_model
-    assert list(model.opt.gravity) == pytest.approx(_realization()["option"]["gravity"])
+# The values the deleted hallway-probe.json fixed. They are literals here on purpose: a test
+# that reads them back from the realization would agree with whatever the realization says.
+PINNED_LITERALS = {
+    "option.gravity": [0.0, 0.0, -9.81],
+    "option.timestep": 0.002,
+    "probe.radius": 0.1,
+    "probe.density": 1000.0,
+    "probe.friction[0]": 0.1,
+    "probe.max_speed": 0.25,
+}
+BOTH = ["hallway-open/0.1.0/world.json", "hallway-corner/0.1.0/world.json"]
+
+
+def _realization_file(name):
+    doc, _ = spec(name)
+    return json.loads(
+        (SRC / "realizations" / f"{doc['id']}-{doc['content_version']}.mujoco.json").read_text()
+    )
+
+
+@pytest.mark.parametrize("name", BOTH)
+def test_each_realization_file_holds_the_pinned_probe_values(name):
+    e = _realization_file(name)
+    got = {
+        "option.gravity": e["option"]["gravity"],
+        "option.timestep": e["option"]["timestep"],
+        "probe.radius": e["probe"]["radius"],
+        "probe.density": e["probe"]["density"],
+        "probe.friction[0]": e["probe"]["friction"][0],
+        "probe.max_speed": e["probe"]["max_speed"],
+    }
+    assert got == PINNED_LITERALS
+    assert realization.START_Z == 0.75 and realization.start_z() == 0.75
+
+
+@pytest.mark.parametrize("name", BOTH)
+def test_compiled_probe_model_has_the_pinned_physics(name):
+    doc, digest = spec(name)
+    model = realization.compile_model(realization.to_mjcf(doc, **declared(doc, digest), probe=True))
+    probe = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "probe")
+    body = model.geom_bodyid[probe]
+    assert list(model.opt.gravity) == [0.0, 0.0, -9.81]
+    assert model.opt.timestep == 0.002
+    assert model.geom_size[probe][0] == pytest.approx(0.1)
+    assert model.geom_friction[probe][0] == pytest.approx(0.1)
+    assert model.body_mass[body] == pytest.approx(1000.0 * 4 / 3 * math.pi * 0.1**3)
+    assert model.body_pos[body][2] == pytest.approx(0.75)
+    assert max(abs(v) for v in model.actuator_ctrlrange.flatten()) == pytest.approx(0.25)
     assert not model.opt.disableflags & mujoco.mjtDisableBit.mjDSBL_CONTACT
+
+
+@pytest.mark.parametrize("key", list(PINNED_LITERALS))
+@pytest.mark.parametrize("name", BOTH)
+def test_a_realization_that_changes_a_pinned_value_is_unsupported(name, key):
+    doc, digest = spec(name)
+    given = _realization_file(name)
+    other = {
+        "option.gravity": lambda: given["option"].update(gravity=[0.0, 0.0, -1.0]),
+        "option.timestep": lambda: given["option"].update(timestep=0.004),
+        "probe.radius": lambda: given["probe"].update(radius=0.15),
+        "probe.density": lambda: given["probe"].update(density=500.0),
+        "probe.friction[0]": lambda: given["probe"].update(friction=[0.3, 0.005, 0.0001]),
+        "probe.max_speed": lambda: given["probe"].update(max_speed=0.5),
+    }
+    other[key]()
+    with pytest.raises(realization.Unsupported) as info:
+        realization.to_mjcf(doc, **declared(doc, digest), realization=given)
+    assert f"extension {key} = " in info.value.feature
+    assert info.value.feature.endswith(f"contradicts the pinned {PINNED_LITERALS[key]!r}")
+
+
+def test_gravity_pulls_the_probe_down_at_9_81(probe_model):
+    """Free fall from 0.75 m: the sphere bottom (0.65 m up) reaches the floor in sqrt(2h/g)."""
+    model, data = probe_model
+    mujoco.mj_resetData(model, data)
+    mujoco.mj_forward(model, data)
+    joints, probe = _ids(model)
+    assert data.geom_xpos[probe][2] == pytest.approx(0.75)
+    while not any(probe in (c.geom1, c.geom2) for c in data.contact[: data.ncon]):
+        mujoco.mj_step(model, data)
+        assert data.time < 1.0
+    assert data.time == pytest.approx(math.sqrt(2 * 0.65 / 9.81), abs=0.01)
 
 
 def test_probe_settles_on_the_floor_without_penetrating(probe_model):

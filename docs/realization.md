@@ -20,8 +20,9 @@ model = realization.compile_model(xml)
 
 `livingproof_sim_mujoco.realization` never opens a world file and downloads nothing. The
 compiled model records the spec it was built from as the custom text `livingproof:world`
-(`<id> <version> sha256:<digest>`). A `sha256` that is not 64 lowercase hex characters is a
-`ValueError`.
+(`<id> <version> sha256:<digest>`). That digest is the caller's claim: only its shape is checked
+(a `sha256` that is not 64 lowercase hex characters is a `ValueError`). This package does not
+hash the document or verify the digest; integrity checking belongs to the caller.
 
 `compose.place(robot, name, world, spawn)` and `compose.attach_world(model, world)` add the
 same spec's walls (visual only) and named places (sites `place:<name>`, read back with
@@ -71,6 +72,22 @@ geometry or places.
 | `option` | `timestep`, `integrator`, `gravity`, `cone` |
 | `contact` | `solref`, `solimp`, `friction`, `condim`, `margin` (must be 0: a margin moves the collision boundary) |
 | `probe` | `radius`, `density`, `friction`, `drive`, `kv`, `force_limit`, `max_speed` |
+
+Some values are pinned, because the collision checks and the probe are defined with them. A
+realization that differs raises `UNSUPPORTED: <world> <version>: extension <key> = <value>
+contradicts the pinned <value>`:
+
+| Key | Pinned value |
+| --- | --- |
+| `option.gravity` | `[0.0, 0.0, -9.81]` |
+| `option.timestep` | `0.002` s (500 Hz) |
+| `probe.radius` | `0.1` m |
+| `probe.density` | `1000.0` kg/m³ |
+| `probe.friction[0]` | `0.1` |
+| `probe.max_speed` | `0.25` m/s |
+
+The probe start height, `START_Z`, is 0.75 m. Tests assert each literal value on every
+realization.
 
 `to_mjcf(..., probe=True)` adds a sphere on x, y and z slide joints, starting 0.75 m above
 the origin, with velocity servos on x and y. The tests use it to check that the floor and

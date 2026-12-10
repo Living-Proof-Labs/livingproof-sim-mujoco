@@ -31,6 +31,16 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 PLACE = "place:"
 # The probe body starts this far above the world origin (MuJoCo-only test equipment).
 START_Z = 0.75
+# Physics values every realization must use. They were fixed by the hallway probe contract
+# deleted in #381 (hallway-probe.json), so a realization cannot drift from them unnoticed.
+PINNED = {
+    "option.gravity": ([0.0, 0.0, -9.81], lambda e: list(e["option"]["gravity"])),
+    "option.timestep": (0.002, lambda e: e["option"]["timestep"]),
+    "probe.radius": (0.1, lambda e: e["probe"]["radius"]),
+    "probe.density": (1000.0, lambda e: e["probe"]["density"]),
+    "probe.friction[0]": (0.1, lambda e: e["probe"]["friction"][0]),
+    "probe.max_speed": (0.25, lambda e: e["probe"]["max_speed"]),
+}
 SUPPORTED_FORMAT = "livingproof-world/0.1"
 # Format 0.2 ("Any layout") has the same keys as 0.1; every wall is still an
 # axis-aligned box, so the same MJCF mapping applies.
@@ -70,9 +80,9 @@ WORLD_KEYS = {
 class Unsupported(Exception):
     """A declared feature has no MuJoCo mapping; never ignore it."""
 
-    def __init__(self, fixture: str, version_: str, feature: str):
-        self.fixture, self.version, self.feature = fixture, version_, feature
-        super().__init__(f"UNSUPPORTED: {fixture} {version_}: {feature}")
+    def __init__(self, world_id: str, version_: str, feature: str):
+        self.world_id, self.version, self.feature = world_id, version_, feature
+        super().__init__(f"UNSUPPORTED: {world_id} {version_}: {feature}")
 
 
 class Mismatch(Exception):
@@ -223,18 +233,24 @@ EXTENSION_KEYS = {
 }
 
 
-def check_extension(extension: dict, fixture: str, version_: str) -> None:
+def check_extension(extension: dict, world_id: str, version_: str) -> None:
     """Reject unknown realization keys and any setting that would move a collision boundary."""
     for section, allowed in EXTENSION_KEYS.items():
         block = extension if section == "" else extension.get(section)
         if not isinstance(block, dict):
-            raise Unsupported(fixture, version_, f"extension section '{section}' missing")
+            raise Unsupported(world_id, version_, f"extension section '{section}' missing")
         for key in sorted(set(block) - allowed):
             where = f"{section}.{key}" if section else key
-            raise Unsupported(fixture, version_, f"extension key '{where}'")
+            raise Unsupported(world_id, version_, f"extension key '{where}'")
+    for key, (want, read) in PINNED.items():
+        have = read(extension)
+        if have != want:
+            raise Unsupported(
+                world_id, version_, f"extension {key} = {have!r} contradicts the pinned {want!r}"
+            )
     if extension["contact"]["margin"] != 0:
         raise Unsupported(
-            fixture,
+            world_id,
             version_,
             f"extension contact.margin {extension['contact']['margin']} (must be 0; "
             "a margin moves the collision boundary)",
@@ -254,6 +270,7 @@ def to_mjcf(
 
     ``world`` is the parsed ``world.json``; ``sha256`` is the digest of the bytes the
     caller parsed and is recorded in the model as custom text ``livingproof:world``.
+    It is the caller's claim: only its shape is checked here, never that it matches ``world``.
     ``realization`` defaults to the one that declares ``world_id`` and
     ``world_version``. A spec that does not match is refused before any model is
     built. Geometry is copied verbatim; places become sites.
