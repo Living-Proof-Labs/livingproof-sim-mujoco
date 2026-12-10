@@ -26,7 +26,14 @@ PRESET = re.compile(
     r"(?:renovate-preset|renovate-batching/[a-z-]+)#(?P<ref>.+)$"
 )
 SHARED_RELEASE_INPUTS = {"dry-run", "draft-release", "expected-version", "expected-commit"}
-SHARED_RELEASE_OUTPUTS = {"draft-created", "published", "version", "git-tag", "release-url", "commit"}
+SHARED_RELEASE_OUTPUTS = {
+    "draft-created",
+    "published",
+    "version",
+    "git-tag",
+    "release-url",
+    "commit",
+}
 
 
 def _root() -> Path:
