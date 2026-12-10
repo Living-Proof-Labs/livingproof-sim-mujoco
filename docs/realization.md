@@ -1,106 +1,79 @@
-# Hallway fixture adapter
+# World realization
 
-`livingproof_sim_mujoco.hallway` loads `hallway-open` 0.1.0 from
-[livingproof-worlds v1.2.0](https://github.com/Living-Proof-Labs/livingproof-worlds/tree/v1.2.0/worlds/hallway-open/0.1.0)
-(commit `ace98f1a7251f1f61fdf999d090b1e91c3dc258a`; the open-hallway files are unchanged from v1.1.0) and checks it against
-[hallways.md](https://github.com/Living-Proof-Labs/robot-capability-specs/blob/v1.3.0/specs/worlds/hallways.md)
-from robot-capability-specs v1.3.0. No robot is involved.
+World specs are neutral and live in
+[livingproof-worlds](https://github.com/Living-Proof-Labs/livingproof-worlds). This package
+holds no world spec, schema or pin. It keeps only the MuJoCo **realization**: how a spec is
+translated into MJCF, and the MuJoCo-only settings for each spec it can build.
 
-## Pinning and checksums
+## The caller passes the spec
 
-Only `world.json`, `notes.md` and `release.json` are vendored, unchanged, under
-`src/livingproof_sim_mujoco/worlds/hallway-open/0.1.0/`. `worlds/pins.json` records the tag, the full
-commit and the SHA-256 of `release.json`. On every load the adapter checks:
+The caller (the verifier) resolves a world from livingproof-worlds, validates it against the
+published schema and passes the parsed `world.json` with its sha256, world id and content
+version:
 
-- `release.json` against the pinned SHA-256;
-- `world.json` and `notes.md` against `release.json`.
+```python
+from livingproof_sim_mujoco import realization
 
-`release.json` also lists the generated docs (`README.md`, `world.svg`,
-`world-light.svg`, `world-dark.svg`). These are renders of `world.json`, so they are
-**skipped on purpose**: they are not vendored and not checksum-checked. A test states
-this. Loading fails with a `FixtureError` when:
+xml = realization.to_mjcf(world, world_id="hallway-open", world_version="0.1.0", sha256=digest)
+model = realization.compile_model(xml)
+```
 
-- a vendored file's checksum does not match;
-- a vendored file is missing;
-- any other file is present (including a generated doc);
-- `release.json` lists a file the adapter doesn't know.
+`livingproof_sim_mujoco.realization` never opens a world file and downloads nothing. The
+compiled model records the spec it was built from as the custom text `livingproof:world`
+(`<id> <version> sha256:<digest>`). A `sha256` that is not 64 lowercase hex characters is a
+`ValueError`.
 
-An unknown fixture or version is reported, never substituted.
+`compose.place(robot, name, world, spawn)` and `compose.attach_world(model, world)` add the
+same spec's walls (visual only) and named places (sites `place:<name>`, read back with
+`realization.place_pose`) to a robot model.
 
-## Translation
+## How a realization declares its spec
+
+Each realization is `src/livingproof_sim_mujoco/realizations/<world_id>-<world_version>.mujoco.json`
+and declares the spec it builds:
+
+| Key | Meaning |
+| --- | --- |
+| `world_id` | The world spec id, for example `hallway-open`. |
+| `world_version` | The spec's `content_version`, for example `0.1.0`. |
+| `world_format` | The `world.json` format string it supports, for example `livingproof-world/0.1`. |
+
+Translation refuses, before building any model:
+
+- a spec whose `id` or `content_version` is not the id and version the caller named;
+- a spec whose id, version or format is not the realization's. The `MISMATCH` error names
+  the expected and the received id, version and format;
+- a world id and version with no realization: `UNSUPPORTED: <world> <version>: no MuJoCo realization`.
+
+Realizations today: `hallway-open` 0.1.0 (`livingproof-world/0.1`) and `hallway-corner`
+0.1.0 (`livingproof-world/0.2`).
+
+## What is translated
 
 `world.json` box geometry is copied verbatim into MJCF geoms. Named places become sites:
-segments as a reference site plus `name/0` and `name/1`, polylines as `name/i`, the region as a
-flat box site, and poses as sites whose quaternion encodes the yaw.
-MuJoCo-only settings (timestep, integrator, solref, solimp, friction, probe drive) live in
-`worlds/hallway-open-0.1.0.mujoco.json` and never change geometry or places.
+segments as a reference site plus `name/0` and `name/1`, polylines as `name/i`, a region as a
+flat box site, and poses as sites whose quaternion encodes the yaw. Formats
+`livingproof-world/0.1`, `0.2` and `0.3` map the same way; a 0.3 `traversals` list must name
+existing places.
+
 Any declared feature without a mapping (another format, a non-box geometry, an unknown role,
-place type or field) raises `UNSUPPORTED: <fixture> <version>: <feature>`.
+place type or field, units other than `m`, a malformed or non-finite number, a wrong point
+count, a repeated name) raises `UNSUPPORTED: <world> <version>: <feature>`. Nothing is
+substituted.
 
-## Checks
+## MuJoCo-only settings
 
-- **Compile:** `mujoco.MjModel.from_xml_string`.
-- **Dimensions, frame and places:** read back from the compiled model (`geom_*`, `site_*`),
-  within 0.01 m and 0.5°.
-- **Floor:** a 0.10 m sphere is released from rest at `spawn-centre`, centre `z = 0.75`;
-  penetration may not exceed 0.01 m.
-- **Side walls:** the sphere is driven by velocity servos on slide joints, at most 0.25 m/s,
-  toward `+y` then `-y` for 5 s each; its surface may not pass the inner face by more than
-  0.01 m, and it must actually touch the wall.
-- **Open ends:** the sphere is driven along the centreline to `x = ±2.80` and may touch only
-  the floor. The quantities are named `collision/open_end/+x/…` and `…/-x/…`, with the target
-  in `canonical`.
-- **Reset:** after all runs, `mj_resetData` + `mj_forward` restores the initial state. The
-  `reset/*` quantities read the world back from `MjData` and confirm that:
-  - every geom's world centre and size is unchanged (`reset/geometry/<name>/max_shift`);
-  - every place marker is unchanged (`reset/places/max_shift`);
-  - the probe is back at its start, `spawn-centre` at `z = 0.75` (`reset/probe/x|y|z`).
+A realization may hold only these keys; any other key is UNSUPPORTED. They never change
+geometry or places.
 
-  All are within 0.01 m (hallways.md: "Reset restores the geometry, frame, and initial world state").
+| Section | Keys |
+| --- | --- |
+| `option` | `timestep`, `integrator`, `gravity`, `cone` |
+| `contact` | `solref`, `solimp`, `friction`, `condim`, `margin` (must be 0: a margin moves the collision boundary) |
+| `probe` | `radius`, `density`, `friction`, `drive`, `kv`, `force_limit`, `max_speed` |
 
-**Probe parameters** are read from the shared `hallway-probe.json`. They cover the radius,
-density, friction, the 0.25 m/s cap, gravity, start height, settle and drive times, the targets
-and the 500 Hz sample rate. The MuJoCo extension may not contradict them: a different
-`probe.radius`, `probe.density`, `probe.friction[0]`, `probe.max_speed` or `option.gravity` is
-UNSUPPORTED.
-
-**Sampling.** Probe samples are taken at the shared 500 Hz, which is every `sample_stride`-th
-physics step. With MuJoCo's 0.002 s step, that is every step. A step that does not divide
-the 2 ms sample period, such as 0.003 s, is UNSUPPORTED. The result `settings` records
-`physics_step`, `sample_rate` and `sample_stride`.
-
-**Probe modelling (demo choices).** The sphere slides rather than rolls: it is mounted on x,
-y and z slide joints with no rotational freedom. Its friction is 0.1 (with priority 1, so this
-value wins over the floor's 1.0). It is moved by speed control (velocity servos) capped at
-0.25 m/s. These are demonstration choices made to probe collision boundaries cleanly, not a
-model of any robot or of rolling physics. Every physics step is sampled (500 Hz).
-
-## Result format
-
-`task hallway` writes `artifacts/hallway/result.json` in the shared format
-`livingproof-world-result/0.2`. The contract lives in robot-capability-specs, and three files
-are vendored from it, unchanged, into `src/livingproof_sim_mujoco/contract/`:
-
-- `hallway-result.schema.json`
-- `hallway-quantities.json`
-- `hallway-probe.json`
-
-`contract/pins.json` is the single place that holds the specs release tag, its commit and each file's
-SHA-256. Every load checks them. To move to a newer specs commit, run
-`python tools/pin_contract.py <specs checkout> <tag>`; `--check` confirms the vendored files match the tag. Currently pinned to v2.3.0 (57317e6). The three hallway contract files are unchanged from v1.4.0.
-
-Each quantity uses its shared name, `kind`, `unit` and `comparison`, and records
-`canonical`, `measured`, `deviation` and `tolerance`. The comparison decides `pass`:
-
-- `within`: |measured − canonical| ≤ tolerance;
-- `at_most`: measured ≤ canonical + tolerance. This is used for penetration, distance past a
-  wall face and the speed cap.
-
-`adapter.version` is a semantic version. `adapter.commit` is the full commit: from git in a
-checkout (`provenance: git`), or from `_build_provenance.json` in an installed package
-(`provenance: package`). It is `null` only when neither knows it. The record is validated
-against the vendored schema and the required names before it is written.
-The bundle also contains `model.xml`, `versions.json`, `overhead.png` (orthographic, straight
-down, 5.0 m visible height, so the parallel walls render parallel) and `entrance-view.png`
-(perspective, from the entrance).
-Screenshot failures are recorded as `BLOCKED` with the error, never faked.
+`to_mjcf(..., probe=True)` adds a sphere on x, y and z slide joints, starting 0.75 m above
+the origin, with velocity servos on x and y. The tests use it to check that the floor and
+walls collide where the spec says, and that `mj_resetData` restores the geometry, places
+and probe start. No result document is produced; run results belong to the verifier and
+grading to evaluators.
