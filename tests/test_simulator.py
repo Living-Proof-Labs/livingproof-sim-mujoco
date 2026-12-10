@@ -455,6 +455,68 @@ def test_unknown_and_non_numeric_targets_are_refused(tmp_path):
         sim.run_with_robot({"steps": 1}, _Bad(_model(path), {"lift-act": "1"}))
 
 
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_targets_are_refused(tmp_path, bad):
+    path = _file(tmp_path)
+    sim = MujocoSimulator()
+    sim.setup({"world": _world(), "robot_model": _model(path)})
+
+    class _Fixed(_Robot):
+        def control(self, sensors, command):
+            self.calls.append((sensors, command))
+            return {"lift-act": bad}
+
+    with pytest.raises(TypeError, match="lift-act") as caught:
+        sim.run_with_robot({"steps": 1}, _Fixed(_model(path)))
+    assert not isinstance(caught.value, StopRequested)
+
+
+def test_an_unstable_target_is_an_execution_error(tmp_path):
+    path = _file(tmp_path)
+    sim = MujocoSimulator()
+    sim.setup({"world": _world(), "robot_model": _model(path)})
+    robot = _Robot(_model(path), targets=[{"lift-act": 9e9}])
+    with pytest.raises(RuntimeError, match="control period") as caught:
+        sim.run_with_robot({"steps": 200}, robot)
+    assert not isinstance(caught.value, StopRequested)
+    message = str(caught.value)
+    assert any(name in message for name in ("BADQPOS", "BADQVEL", "BADQACC", "non-finite"))
+    assert " at time " in message
+    result = classify_run(
+        planned_steps=200,
+        control_calls=len(robot.calls),
+        requested=None,
+        raised=caught.value,
+    )
+    assert result.outcome is RunOutcome.EXECUTION_ERROR
+    assert len(robot.calls) < 200
+
+
+def test_returned_run_time_never_decreases(tmp_path):
+    sim = MujocoSimulator()
+    sim.setup({"world": _world()})
+    _assert_time_does_not_decrease(sim.run({"steps": 25}))
+    path = _file(tmp_path)
+    model = _model(path)
+    armed = MujocoSimulator()
+    armed.setup({"world": _world(), "robot_model": model})
+    _assert_time_does_not_decrease(
+        armed.run_with_robot({"steps": 10}, _Robot(model, targets=[{"lift-act": 1.0}]))
+    )
+
+
+def _assert_time_does_not_decrease(observations):
+    times = [item.time_s for item in observations]
+    assert all(later >= earlier for earlier, later in zip(times, times[1:]))
+
+
+def test_release_manual_does_not_offer_a_debian_12_install():
+    text = (ROOT / "docs" / "release.md").read_text()
+    assert "apt install" not in text
+    assert "A Debian 12 amd64 package is optional" not in text
+    assert "task smoke:debian" in text
+
+
 def test_bad_steps_and_command_are_rejected(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import math
 import warnings
 from collections.abc import Mapping
 from numbers import Real
@@ -36,6 +37,13 @@ _JOINT_WIDTH = {
     int(mujoco.mjtJoint.mjJNT_HINGE): (1, 1),
 }
 _PROBE_BODY = "probe"
+# MuJoCo resets MjData when one of these warnings increments. Continuing would
+# record that reset as a normal, completed trial.
+_INSTABILITY = (
+    (int(mujoco.mjtWarning.mjWARN_BADQPOS), "BADQPOS"),
+    (int(mujoco.mjtWarning.mjWARN_BADQVEL), "BADQVEL"),
+    (int(mujoco.mjtWarning.mjWARN_BADQACC), "BADQACC"),
+)
 
 
 class MujocoSimulator:
@@ -168,7 +176,15 @@ class MujocoSimulator:
                 returned = robot.control(sensors, copy.deepcopy(command)) or {}
                 self._apply(returned)
             for _ in range(self._period_steps):
+                before = _warning_counts(self._data)
+                before_time = float(self._data.time)
                 mujoco.mj_step(self._model, self._data)
+                problem = _instability(self._data, before)
+                if problem:
+                    raise RuntimeError(
+                        f"MuJoCo instability during control period {tick} "
+                        f"at time {before_time:.9f} s: {problem}."
+                    )
             observations.append(self._observe(tick))
         return observations
 
@@ -189,7 +205,7 @@ class MujocoSimulator:
             return
         targets: dict[str, float] = {}
         for name, value in returned.items():
-            if not _is_number(value):
+            if not _is_number(value) or not math.isfinite(float(value)):
                 raise TypeError(f"actuator target {name!r} must be a number, got {value!r}.")
             if name not in self._actuators:
                 raise ValueError(f"actuator target {name!r} is not in the model.")
@@ -433,3 +449,22 @@ def _period_steps(control_dt_s: float, timestep: float) -> int:
 
 def _is_number(value: Any) -> bool:
     return isinstance(value, Real) and not isinstance(value, bool)
+
+
+def _warning_counts(data: mujoco.MjData) -> tuple[int, ...]:
+    return tuple(int(data.warning[index].number) for index, _name in _INSTABILITY)
+
+
+def _instability(data: mujoco.MjData, before: tuple[int, ...]) -> str | None:
+    """Warnings MuJoCo incremented this step, and any non-finite state it left behind."""
+    found = [
+        name
+        for (index, name), previous in zip(_INSTABILITY, before, strict=True)
+        if int(data.warning[index].number) > previous
+    ]
+    for label, values in (("qpos", data.qpos), ("qvel", data.qvel), ("qacc", data.qacc)):
+        if any(not math.isfinite(float(value)) for value in values):
+            found.append(f"non-finite {label}")
+    if not found:
+        return None
+    return ", ".join(found)

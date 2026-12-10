@@ -77,8 +77,13 @@ a name from the world spec, such as a wall.
 Stopping early is the evaluator's decision, carried by `StopRequested` from
 `robot.control`. The simulator lets that exception propagate unchanged and makes no
 further `control` calls. It never raises `StopRequested`. It does not end a trial
-because of a contact, a place, a fall, or any other scenario condition: the planned
-periods run unless `control` raises.
+because of a contact, a place, a fall, or any other scenario condition. The planned
+periods run unless `control` raises, or a physics step reports a non-finite
+`qpos`, `qvel` or `qacc`, or MuJoCo increments `BADQPOS`, `BADQVEL` or `BADQACC`.
+That failure is a `RuntimeError` naming the control period, the time and the
+warning. The loop does not continue from the state MuJoCo resets after that
+warning. A non-finite actuator target (`NaN` or infinity) is refused before it
+is applied.
 
 `stop()` releases the model and data. Calling it again does nothing.
 
