@@ -1,81 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Shared livingproof-world schema and shape checks for #89 and #88.
+"""Hand shape checks for a caller's world spec.
 
-Validates a world against the official livingproof-worlds JSON Schema (vendored
-from the pinned release in worlds/schema/pins.json) before the hand checks.
-The hand checks stay as a backstop for rules a Python validator may not
-enforce, such as NaN or inf, and for range and count: a box size must be
-positive, a segment has exactly two points, and a polyline has at least two.
-
-This module is identical on the format-0.3 and declared-world branches.
+The verifier validates the spec against the livingproof-worlds schema before
+passing it. These checks are what translation itself needs: a field is the
+right type, numbers are finite, a box size is positive, a segment has exactly
+two points and a polyline has at least two.
 """
 
 from __future__ import annotations
 
-from functools import cache
-import hashlib
-import json
 import math
-from pathlib import Path
 from typing import Any
-
-from jsonschema import Draft202012Validator
-
-SCHEMA_DIR = Path(__file__).parent / "worlds" / "schema"
-SCHEMA_BY_FORMAT = {
-    "livingproof-world/0.1": "world.schema.json",
-    "livingproof-world/0.2": "world.schema.json",
-    "livingproof-world/0.3": "world-0.3.schema.json",
-}
 
 
 class WorldShapeError(ValueError):
     """A world field is present but the wrong type, shape, or length."""
-
-
-@cache
-def _schema_pin() -> dict:
-    return json.loads((SCHEMA_DIR / "pins.json").read_text())
-
-
-@cache
-def _load_schema(name: str) -> dict:
-    pin = _schema_pin()
-    expected = pin["files"].get(name)
-    if expected is None:
-        raise WorldShapeError(f"{name} is not pinned in worlds/schema/pins.json")
-    path = SCHEMA_DIR / name
-    if not path.is_file():
-        raise WorldShapeError(f"missing vendored world schema {name}")
-    got = hashlib.sha256(path.read_bytes()).hexdigest()
-    if got != expected:
-        raise WorldShapeError(
-            f"checksum mismatch for {name}: expected {expected} "
-            f"({pin['repository']} {pin['commit']}), got {got}"
-        )
-    return json.loads(path.read_text())
-
-
-def validate_schema(world: Any) -> None:
-    """Refuse a world that does not match the published livingproof-world schema.
-
-    Unknown formats are left to the caller, so existing ``world format`` messages
-    stay unchanged. Schema files are the official copies from the pinned
-    livingproof-worlds release, not a hand-authored extract.
-    """
-    if not isinstance(world, dict):
-        raise WorldShapeError("world must be an object")
-    fmt = world.get("format")
-    name = SCHEMA_BY_FORMAT.get(fmt) if isinstance(fmt, str) else None
-    if name is None:
-        return
-    error = next(Draft202012Validator(_load_schema(name)).iter_errors(world), None)
-    if error is None:
-        return
-    path = "/".join(str(part) for part in error.absolute_path)
-    if path:
-        raise WorldShapeError(f"{path}: {error.message}")
-    raise WorldShapeError(error.message)
 
 
 def require_object(value: Any, label: str) -> dict:

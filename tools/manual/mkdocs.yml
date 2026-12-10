@@ -35,7 +35,7 @@ nav:
   - Guides:
       - Repository overview: overview.md
       - Command reference: docs/command.md
-      - Hallway: docs/hallway.md
+      - World realization: docs/realization.md
       - Verification: docs/verification.md
       - Release: docs/release.md
       - Releases: docs/releases.md

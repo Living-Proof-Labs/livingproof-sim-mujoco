@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The simulator, not the robot package, supplies walls and the start place."""
+"""The simulator, not the robot package, adds the caller's world walls and start place."""
 
 from __future__ import annotations
 
@@ -8,8 +8,9 @@ from pathlib import Path
 
 import mujoco
 import pytest
+from world_fixtures import spec
 
-from livingproof_sim_mujoco import compose, hallway
+from livingproof_sim_mujoco import compose
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "livingproof_sim_mujoco"
@@ -59,38 +60,23 @@ def test_origin_start_is_incompatible_when_the_place_is_not():
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
     assert abs(float(data.xpos[model.body("base").id][0])) < 1e-6
-    world = hallway.load_fixture("hallway-open", "0.1.0")["world"]
+    world = spec("hallway-open/0.1.0/world.json")[0]
     with pytest.raises(SystemExit, match="INCOMPATIBLE") as caught:
         compose.require_composed(model, data, world, "spawn-entrance", "base")
     assert "origin" in str(caught.value)
 
 
-def test_unknown_world_is_unsupported():
-    with pytest.raises(SystemExit, match="UNSUPPORTED"):
-        compose.vendored_world({"world": {"id": "not-a-world", "version": "0.1.0"}})
-
-
-def test_world_tag_or_commit_that_is_not_the_vendored_file_is_an_error():
-    """A tag or commit that is not a release of the vendored file exits like world.sha256."""
-    base = {"id": "hallway-open", "version": "0.1.0"}
-    with pytest.raises(SystemExit, match="world.tag") as caught:
-        compose.vendored_world({"world": {**base, "tag": "v9.9.9"}})
-    assert "Traceback" not in str(caught.value)
-    with pytest.raises(SystemExit, match="world.commit") as caught:
-        compose.vendored_world({"world": {**base, "commit": "ab" * 20}})
-    assert "Traceback" not in str(caught.value)
-    # The published locks name v1.1.0. That world.json is the vendored file.
-    world, digest, _path = compose.vendored_world(
-        {
-            "world": {
-                **base,
-                "tag": "v1.1.0",
-                "commit": "9b3e7119aa93a3370383227fb30bd39a9dd72b4b",
-            }
-        }
+def test_world_with_an_unmapped_feature_is_unsupported_before_composing():
+    """A spec feature MuJoCo cannot map is refused; the robot model is left as it was."""
+    world = spec("hallway-open/0.1.0/world.json")[0]
+    world["geometry"][1]["type"] = "mesh"
+    model = mujoco.MjModel.from_xml_string(
+        '<mujoco><worldbody><body name="base"><freejoint/><geom type="sphere" size="0.1"/>'
+        "</body></worldbody></mujoco>"
     )
-    assert world["id"] == "hallway-open"
-    assert digest == "d60bb8aa6a72c8403fb6674cc9d803962c1484bc3e163527988e8c57ccec775c"
+    with pytest.raises(SystemExit, match="UNSUPPORTED: hallway-open 0.1.0: geometry 'wall-left'"):
+        compose.attach_world(model, world)
+    assert model.ngeom == 1
 
 
 def test_compose_restores_compile_and_ignores_another_thread():
@@ -98,7 +84,7 @@ def test_compose_restores_compile_and_ignores_another_thread():
     import threading
 
     original = mujoco.MjSpec.compile
-    world = hallway.load_fixture("hallway-open", "0.1.0")["world"]
+    world = spec("hallway-open/0.1.0/world.json")[0]
 
     class _Scene:
         def __init__(self, model):
@@ -127,7 +113,7 @@ def test_compose_restores_compile_and_ignores_another_thread():
 
         def initial_state(self, model, data, ctrl, spawn, *, start_offset=None):
             import math
-            from livingproof_sim_mujoco.scene import place_pose
+            from livingproof_sim_mujoco.realization import place_pose
 
             del start_offset
             data.qpos[:] = ctrl.initial_qpos

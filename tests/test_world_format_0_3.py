@@ -1,18 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""livingproof-worlds v1.4.0 hallway-corner 0.2.0 (livingproof-world/0.3) loads and composes."""
+"""livingproof-worlds v1.4.0 hallway-corner 0.2.0 (livingproof-world/0.3) composes from the caller."""
 
 from __future__ import annotations
 
-import hashlib
-import json
 import math
-from pathlib import Path
 
 import mujoco
 import pytest
+from world_fixtures import PROVENANCE, spec
 
-from livingproof_sim_mujoco import compose, hallway
-from livingproof_sim_mujoco.scene import place_pose
+from livingproof_sim_mujoco import compose, realization
+from livingproof_sim_mujoco.realization import place_pose
 
 
 def initial_state(model, data, ctrl, spawn, *, start_offset=None):
@@ -24,16 +22,7 @@ def initial_state(model, data, ctrl, spawn, *, start_offset=None):
     mujoco.mj_forward(model, data)
 
 
-ROOT = Path(__file__).resolve().parents[1]
-FIXTURE = (
-    ROOT
-    / "tests"
-    / "fixtures"
-    / "livingproof-worlds-v1.4.0"
-    / "hallway-corner"
-    / "0.2.0"
-    / "world.json"
-)
+FIXTURE = "hallway-corner/0.2.0/world.json"
 # livingproof-worlds v1.4.0, commit 971b39ee845a18c50da627a7410d22e3b98171f9
 WORLD_SHA256 = "f398f2705e630750f7b7ef3035ba4b5aed076de1f417165e58540e973150678e"
 
@@ -54,9 +43,10 @@ REVERSE = {
 
 
 def _world() -> dict:
-    raw = FIXTURE.read_bytes()
-    assert hashlib.sha256(raw).hexdigest() == WORLD_SHA256
-    return json.loads(raw)
+    world, digest = spec(FIXTURE)
+    assert digest == WORLD_SHA256
+    assert PROVENANCE["files"][FIXTURE]["tag"] == "v1.4.0"
+    return world
 
 
 class _Scene:
@@ -103,7 +93,7 @@ def test_v1_4_0_hallway_corner_0_2_0_loads_and_composes_named_places():
     for item in world["traversals"]:
         assert set(item) == {"name", "from", "start", "route", "finish"}
 
-    hallway.supported(world)
+    realization.supported(world)
     assert world["traversals"] == [FORWARD, REVERSE]
 
     model, data, ctrl, walls = compose.place(_Robot(), "x", world, "spawn-west")

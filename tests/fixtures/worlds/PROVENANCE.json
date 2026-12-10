@@ -1,0 +1,30 @@
+{
+  "description": "Test data copied unchanged from livingproof-worlds releases. Never imported by src/.",
+  "repository": "Living-Proof-Labs/livingproof-worlds",
+  "files": {
+    "hallway-open/0.1.0/world.json": {
+      "tag": "v1.5.2",
+      "commit": "64eb4aef094fc71836f3d6895cd106ba2b2c4075",
+      "path": "worlds/hallway-open/0.1.0/world.json",
+      "sha256": "d60bb8aa6a72c8403fb6674cc9d803962c1484bc3e163527988e8c57ccec775c"
+    },
+    "hallway-corner/0.1.0/world.json": {
+      "tag": "v1.5.2",
+      "commit": "64eb4aef094fc71836f3d6895cd106ba2b2c4075",
+      "path": "worlds/hallway-corner/0.1.0/world.json",
+      "sha256": "8393881e8b38a090f51c3a424ca444623a901f642f75186cb4d41ac7482898f5"
+    },
+    "hallway-corner/0.2.0/world.json": {
+      "tag": "v1.4.0",
+      "commit": "971b39ee845a18c50da627a7410d22e3b98171f9",
+      "path": "worlds/hallway-corner/0.2.0/world.json",
+      "sha256": "f398f2705e630750f7b7ef3035ba4b5aed076de1f417165e58540e973150678e"
+    },
+    "l-shaped-0.2.json": {
+      "tag": "v1.5.2",
+      "commit": "64eb4aef094fc71836f3d6895cd106ba2b2c4075",
+      "path": "tests/fixtures/worlds/l-shaped.json",
+      "sha256": "902b3f5471effd870cac47d67d7524a9a61a1c40681ec9e0072b9d8fa401e573"
+    }
+  }
+}

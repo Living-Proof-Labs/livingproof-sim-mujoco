@@ -56,3 +56,17 @@ def test_a_link_out_of_the_environment_does_not_count_as_inside(archive, tmp_pat
     (site / PACKAGE).symlink_to(outside)
     with pytest.raises(SystemExit, match="is not inside the environment"):
         archive.require_inside(str(site / PACKAGE / "__init__.py"), str(tmp_path / "env"))
+
+
+def test_an_installed_package_with_a_world_file_is_refused(archive, tmp_path):
+    package = tmp_path / PACKAGE
+    (package / "realizations").mkdir(parents=True)
+    (package / "realizations" / "hallway-open-0.1.0.mujoco.json").write_text("{}")
+    archive.require_no_world_files(package)  # realizations are not world specs
+    for name in ("world.json", "release.json"):
+        bad = package / "worlds" / "hallway-open" / "0.1.0" / name
+        bad.parent.mkdir(parents=True, exist_ok=True)
+        bad.write_text("{}")
+        with pytest.raises(SystemExit, match=f"carries world files: .*{name}"):
+            archive.require_no_world_files(package)
+        bad.unlink()
