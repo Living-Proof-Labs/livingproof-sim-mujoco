@@ -1,20 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Attach a vendored world to a robot model.
+"""Attach the caller's world spec to a robot model.
 
-The caller names the world (id and version on the verification lock). This
-module loads that release from the files this package vendors, checks
-``release.json``, and adds the world's wall boxes and named places to the
-robot model. The robot package does not supply them.
+The caller passes the parsed world spec. This module checks that every declared
+feature has a MuJoCo mapping and adds the world's wall boxes and named places
+to the robot model. The robot package does not supply them, and nothing here
+opens a world file.
 
 Wall boxes are the world's own geometry (the same centres and half-sizes
-``hallway.to_mjcf`` writes). They stay out of the contact solver, which is how
+``realization.to_mjcf`` writes). They stay out of the contact solver, which is how
 clearance has been measured: ``mj_geomDistance`` against those geoms. Place
 sites use the ``place:`` prefix ``initial_state`` reads.
 """
 
 from __future__ import annotations
 
-import re
 import tempfile
 import threading
 from pathlib import Path
@@ -22,109 +21,15 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from livingproof_sim_mujoco import hallway
-from livingproof_sim_mujoco.scene import add_world
+from livingproof_sim_mujoco.realization import Unsupported, add_world, supported
 
 # A base whose x and y are this close to 0 is at the world origin.
 _AT_ORIGIN = 1e-6
-_COMMIT = re.compile(r"^[0-9a-f]{40}$")
 # Serializes the brief ``MjSpec.compile`` stand-in used to see which spec an
 # adapter compiled. The stand-in calls the original function and records a spec
 # only on the composing thread. It is removed before the lock is released.
 _COMPILE_LOCK = threading.Lock()
 _tls = threading.local()
-
-
-def vendored_world(lock: dict) -> tuple[dict, str, str]:
-    """``(world, sha256, relative path)`` for the lock's world id and version.
-
-    The bytes are the vendored ``world.json``, after ``release.json`` and the
-    world's MJCF mapping are checked. A lock ``world.sha256``, ``world.tag`` or
-    ``world.commit`` that is not this file is an error. An id or version this
-    package does not vendor is UNSUPPORTED, not a substitute.
-    """
-    declared = lock.get("world") if isinstance(lock, dict) else None
-    if not isinstance(declared, dict):
-        raise SystemExit(
-            "INCOMPATIBLE: the verification lock needs a world object with id and version. "
-            'Example: "world": {"id": "<world>", "version": "0.1.0"}'
-        )
-    fixture, version = declared.get("id"), declared.get("version")
-    if not isinstance(fixture, str) or not fixture or not isinstance(version, str) or not version:
-        raise SystemExit(
-            "INCOMPATIBLE: the verification lock world needs id and version. "
-            'Example: "world": {"id": "<world>", "version": "0.1.0"}'
-        )
-    try:
-        loaded = hallway.load_fixture(fixture, version)
-    except hallway.FixtureError as exc:
-        raise SystemExit(f"UNSUPPORTED: {exc}") from exc
-    world, extension = loaded["world"], loaded["extension"]
-    try:
-        # Reject a world this adapter cannot map before any robot is moved.
-        hallway.to_mjcf(world, extension)
-    except hallway.Unsupported as exc:
-        raise SystemExit(str(exc)) from exc
-    digest = loaded["world_sha256"]
-    named = declared.get("sha256")
-    if named is not None and named != digest:
-        raise SystemExit(
-            f"ERROR: lock world.sha256 is {named} but the vendored {fixture}/{version} "
-            f"world.json is {digest}. The run would name a different world from the one "
-            "loaded. Remove world.sha256 or set it to the vendored file."
-        )
-    _require_same_release(declared, loaded["pin"], digest, fixture, version)
-    return world, digest, f"worlds/{fixture}/{version}/world.json"
-
-
-def _release_pairs(pin: dict, fixture: str, version: str) -> tuple[tuple[str, str], ...]:
-    pairs = list(hallway.same_byte_releases(fixture, version))
-    pin_pair = (pin.get("tag"), pin.get("commit"))
-    if pin_pair not in pairs and all(isinstance(part, str) and part for part in pin_pair):
-        pairs.append(pin_pair)
-    return tuple(pairs)
-
-
-def _release_error(field: str, value, pin: dict, digest: str, fixture: str, version: str) -> str:
-    return (
-        f"ERROR: lock {field} is {value!r} but the vendored {fixture}/{version} "
-        f"world.json is {pin['tag']} {pin['commit']} ({digest}). The run would name a "
-        f"different world from the one loaded. Remove {field} or set it to a release of "
-        "that file. "
-        f'Example: "world": {{"id": "{fixture}", "version": "{version}", '
-        f'"tag": "{pin["tag"]}", "commit": "{pin["commit"]}"}}'
-    )
-
-
-def _require_same_release(
-    declared: dict, pin: dict, digest: str, fixture: str, version: str
-) -> None:
-    """Refuse a tag or commit that is not a release of the vendored world file."""
-    tag, commit = declared.get("tag"), declared.get("commit")
-    if tag is None and commit is None:
-        return
-    pairs = _release_pairs(pin, fixture, version)
-    if tag is not None and (not isinstance(tag, str) or not tag):
-        raise SystemExit(_release_error("world.tag", tag, pin, digest, fixture, version))
-    if commit is not None and (not isinstance(commit, str) or _COMMIT.fullmatch(commit) is None):
-        raise SystemExit(_release_error("world.commit", commit, pin, digest, fixture, version))
-    if tag is not None and commit is not None:
-        if (tag, commit) in pairs:
-            return
-        known_tags = {item[0] for item in pairs}
-        known_commits = {item[1] for item in pairs}
-        if tag not in known_tags:
-            field = "world.tag" if commit in known_commits else "world.tag and world.commit"
-        elif commit not in known_commits:
-            field = "world.commit"
-        else:
-            field = "world.tag and world.commit"
-        shown = (tag, commit) if "and" in field else (commit if field == "world.commit" else tag)
-        raise SystemExit(_release_error(field, shown, pin, digest, fixture, version))
-    if tag is not None and tag not in {item[0] for item in pairs}:
-        raise SystemExit(_release_error("world.tag", tag, pin, digest, fixture, version))
-    if commit is not None and commit not in {item[1] for item in pairs}:
-        raise SystemExit(_release_error("world.commit", commit, pin, digest, fixture, version))
 
 
 def _scene_and_spec(robot, name: str):
@@ -251,11 +156,21 @@ def attach_world(
 ):
     """Return ``(model, wall names)`` with the world's walls and places added.
 
+    A world with a feature that has no MuJoCo mapping is UNSUPPORTED before the
+    robot model is touched.
+
     ``spec`` is the spec the adapter compiled, or one rebuilt from its XML.
     ``directory`` holds meshes for that XML and is removed after compile.
     A recompile that would drop a change made on the compiled model is
     INCOMPATIBLE.
     """
+    try:
+        # Refuse a world this simulator cannot map before any robot is moved.
+        supported(world)
+    except Unsupported as exc:
+        if directory is not None:
+            directory.cleanup()
+        raise SystemExit(str(exc)) from exc
     if spec is None:
         spec, directory = _spec_from_xml_model(model)
     try:
@@ -301,14 +216,14 @@ def require_composed(
             raise SystemExit(
                 "INCOMPATIBLE: the world declares walls "
                 f"{', '.join(names)} but the composed model is missing {', '.join(missing)}. "
-                "No trial was recorded. The simulator adds those geoms from the vendored "
-                "world. Example: a lock world whose id and version are a release this "
-                "package vendors."
+                "No trial was recorded. The simulator adds those geoms from the world spec "
+                "the caller passes. Example: compose.place(robot, name, world, spawn) with "
+                "the parsed world.json."
             )
     place = next((p for p in world.get("places", []) if p.get("name") == spawn), None)
     if not isinstance(place, dict) or place.get("type") != "pose" or "position" not in place:
         raise SystemExit(
-            f"INCOMPATIBLE: start place {spawn!r} is not a pose in the vendored world. "
+            f"INCOMPATIBLE: start place {spawn!r} is not a pose in the world spec. "
             "No trial was recorded. The scenario start must name a pose in that world."
         )
     pos = place["position"]

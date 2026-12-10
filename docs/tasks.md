@@ -43,17 +43,6 @@ commands:
  - bash tools/run-task.sh docs
 ```
 
-### `task hallway`
-
-```text
-task: hallway
-
-Check the pinned hallway fixture and write evidence to artifacts/hallway
-
-commands:
- - bash tools/run-task.sh hallway
-```
-
 ### `task image`
 
 ```text
@@ -268,20 +257,6 @@ commands:
  - uv run --no-sync python tools/manual.py
 ```
 
-### `task -t Taskfile.runtime.yml hallway`
-
-```text
-task: hallway
-
-Check the pinned hallway-open fixture in MuJoCo and write the evidence bundle
-
-env:
-  UV_PYTHON_DOWNLOADS: "never"
-
-commands:
- - uv run --no-sync python tools/hallway.py
-```
-
 ### `task -t Taskfile.runtime.yml package`
 
 ```text
@@ -352,8 +327,7 @@ commands:
  - uv run --no-sync pytest tests/test_cli.py --junitxml=artifacts/tests.xml
  - uv run --no-sync pytest tests/test_tasks.py tests/test_no_coupling.py --junitxml=artifacts/tasks.xml
  - uv run --no-sync pytest tests/test_wheel_metadata.py tests/test_numpy_range.py tests/test_renovate_internal_pypi.py --junitxml=artifacts/wheel-metadata.xml
- - uv run --no-sync pytest -v tests/test_hallway.py tests/test_world_format_0_3.py tests/test_world_format_0_3_review.py --junitxml=artifacts/hallway.xml
- - uv run --no-sync pytest tests/test_contract.py --junitxml=artifacts/contract.xml
+ - uv run --no-sync pytest -v tests/test_realization.py tests/test_world_format_0_3.py tests/test_world_format_0_3_review.py tests/test_world_decoupling.py --junitxml=artifacts/realization.xml
  - uv run --no-sync pytest tests/test_guidelines_pins.py --junitxml=artifacts/guidelines-pins.xml
  - uv run --no-sync pytest tests/test_verification_gate.py --junitxml=artifacts/verification-gate.xml
  - uv run --no-sync pytest tests/test_compose.py --junitxml=artifacts/compose.xml

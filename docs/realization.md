@@ -1,0 +1,96 @@
+# World realization
+
+World specs are neutral and live in
+[livingproof-worlds](https://github.com/Living-Proof-Labs/livingproof-worlds). This package
+holds no world spec, schema or pin. It keeps only the MuJoCo **realization**: how a spec is
+translated into MJCF, and the MuJoCo-only settings for each spec it can build.
+
+## The caller passes the spec
+
+The caller (the verifier) resolves a world from livingproof-worlds, validates it against the
+published schema and passes the parsed `world.json` with its sha256, world id and content
+version:
+
+```python
+from livingproof_sim_mujoco import realization
+
+xml = realization.to_mjcf(world, world_id="hallway-open", world_version="0.1.0", sha256=digest)
+model = realization.compile_model(xml)
+```
+
+`livingproof_sim_mujoco.realization` never opens a world file and downloads nothing. The
+compiled model records the spec it was built from as the custom text `livingproof:world`
+(`<id> <version> sha256:<digest>`). That digest is the caller's claim: only its shape is checked
+(a `sha256` that is not 64 lowercase hex characters is a `ValueError`). This package does not
+hash the document or verify the digest; integrity checking belongs to the caller.
+
+`compose.place(robot, name, world, spawn)` and `compose.attach_world(model, world)` add the
+same spec's walls (visual only) and named places (sites `place:<name>`, read back with
+`realization.place_pose`) to a robot model.
+
+## How a realization declares its spec
+
+Each realization is `src/livingproof_sim_mujoco/realizations/<world_id>-<world_version>.mujoco.json`
+and declares the spec it builds:
+
+| Key | Meaning |
+| --- | --- |
+| `world_id` | The world spec id, for example `hallway-open`. |
+| `world_version` | The spec's `content_version`, for example `0.1.0`. |
+| `world_format` | The `world.json` format string it supports, for example `livingproof-world/0.1`. |
+
+Translation refuses, before building any model:
+
+- a spec whose `id` or `content_version` is not the id and version the caller named;
+- a spec whose id, version or format is not the realization's. The `MISMATCH` error names
+  the expected and the received id, version and format;
+- a world id and version with no realization: `UNSUPPORTED: <world> <version>: no MuJoCo realization`.
+
+Realizations today: `hallway-open` 0.1.0 (`livingproof-world/0.1`) and `hallway-corner`
+0.1.0 (`livingproof-world/0.2`).
+
+## What is translated
+
+`world.json` box geometry is copied verbatim into MJCF geoms. Named places become sites:
+segments as a reference site plus `name/0` and `name/1`, polylines as `name/i`, a region as a
+flat box site, and poses as sites whose quaternion encodes the yaw. Formats
+`livingproof-world/0.1`, `0.2` and `0.3` map the same way; a 0.3 `traversals` list must name
+existing places.
+
+Any declared feature without a mapping (another format, a non-box geometry, an unknown role,
+place type or field, units other than `m`, a malformed or non-finite number, a wrong point
+count, a repeated name) raises `UNSUPPORTED: <world> <version>: <feature>`. Nothing is
+substituted.
+
+## MuJoCo-only settings
+
+A realization may hold only these keys; any other key is UNSUPPORTED. They never change
+geometry or places.
+
+| Section | Keys |
+| --- | --- |
+| `option` | `timestep`, `integrator`, `gravity`, `cone` |
+| `contact` | `solref`, `solimp`, `friction`, `condim`, `margin` (must be 0: a margin moves the collision boundary) |
+| `probe` | `radius`, `density`, `friction`, `drive`, `kv`, `force_limit`, `max_speed` |
+
+Some values are pinned, because the collision checks and the probe are defined with them. A
+realization that differs raises `UNSUPPORTED: <world> <version>: extension <key> = <value>
+contradicts the pinned <value>`:
+
+| Key | Pinned value |
+| --- | --- |
+| `option.gravity` | `[0.0, 0.0, -9.81]` |
+| `option.timestep` | `0.002` s (500 Hz) |
+| `probe.radius` | `0.1` m |
+| `probe.density` | `1000.0` kg/m³ |
+| `probe.friction[0]` | `0.1` |
+| `probe.max_speed` | `0.25` m/s |
+
+The probe start height, `START_Z`, is 0.75 m. Tests assert each literal value on every
+realization.
+
+`to_mjcf(..., probe=True)` adds a sphere on x, y and z slide joints, starting 0.75 m above
+the origin, with velocity servos on x and y. The tests use it to check that the floor and
+walls collide where the spec says, and that `mj_resetData` restores the geometry, places
+and probe start. No result document is produced; run results belong to the verifier and
+grading to evaluators.

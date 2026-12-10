@@ -9,18 +9,13 @@ place. A world that breaks that, or lacks geometry or places, is refused with
 
 from __future__ import annotations
 
-import json
-import shutil
-import re
-import hashlib
 import math
 
 import pytest
 import test_world_format_0_3 as t
+from world_fixtures import spec
 
-from livingproof_sim_mujoco import hallway
-
-VENDORED = t.ROOT / "src" / "livingproof_sim_mujoco" / "worlds"
+from livingproof_sim_mujoco import realization
 
 
 def _first(world: dict, **changes) -> None:
@@ -45,16 +40,16 @@ def _first(world: dict, **changes) -> None:
 def test_invalid_traversals_are_refused(edit):
     world = t._world()
     edit(world)
-    with pytest.raises(hallway.Unsupported, match="traversal"):
-        hallway.supported(world)
+    with pytest.raises(realization.Unsupported, match="traversal"):
+        realization.supported(world)
 
 
 @pytest.mark.parametrize("field", ["geometry", "places"])
 def test_incomplete_world_is_refused_not_a_key_error(field):
     world = t._world()
     del world[field]
-    with pytest.raises(hallway.Unsupported, match=field):
-        hallway.supported(world)
+    with pytest.raises(realization.Unsupported, match=field):
+        realization.supported(world)
 
 
 @pytest.mark.parametrize(
@@ -64,10 +59,10 @@ def test_incomplete_world_is_refused_not_a_key_error(field):
         ("hallway-corner/0.1.0", "livingproof-world/0.2"),
     ],
 )
-def test_older_vendored_formats_are_still_accepted(fixture, expected_format):
-    world = json.loads((VENDORED / fixture / "world.json").read_text())
+def test_older_formats_are_still_accepted(fixture, expected_format):
+    world, _ = spec(f"{fixture}/world.json")
     assert world["format"] == expected_format
-    hallway.supported(world)
+    realization.supported(world)
 
 
 def _wall(world: dict) -> dict:
@@ -89,8 +84,8 @@ def _wall(world: dict) -> dict:
 def test_wrong_shaped_fields_are_refused_not_a_crash(edit):
     world = t._world()
     edit(world)
-    with pytest.raises(hallway.Unsupported):
-        hallway.supported(world)
+    with pytest.raises(realization.Unsupported):
+        realization.supported(world)
 
 
 def _named(world: dict, name: str) -> dict:
@@ -128,54 +123,8 @@ def _pose(world: dict) -> dict:
 def test_invalid_numbers_or_point_counts_are_unsupported(edit):
     world = t._world()
     edit(world)
-    with pytest.raises(hallway.Unsupported):
-        hallway.supported(world)
-
-
-@pytest.mark.parametrize(
-    "edit",
-    [
-        pytest.param(lambda w: w.pop("license"), id="missing-license"),
-        pytest.param(lambda w: w.update(content_version="latest"), id="content-version-not-semver"),
-        pytest.param(lambda w: w["dimensions"].update(bogus=1), id="dimensions-extra-key"),
-        pytest.param(lambda w: _wall(w).update(name="Not Kebab"), id="geometry-name-pattern"),
-    ],
-)
-def test_published_schema_rules_are_unsupported(edit):
-    """Rules only the published schema states, so the schema check itself is exercised."""
-    world = t._world()
-    edit(world)
-    with pytest.raises(hallway.Unsupported):
-        hallway.supported(world)
-
-
-def test_vendored_schemas_match_their_pins():
-    from livingproof_sim_mujoco import world_shapes
-
-    pin = json.loads((world_shapes.SCHEMA_DIR / "pins.json").read_text())
-    assert re.fullmatch(r"[0-9a-f]{40}", pin["commit"])
-    assert set(world_shapes.SCHEMA_BY_FORMAT.values()) <= set(pin["files"])
-    for name, digest in pin["files"].items():
-        data = (world_shapes.SCHEMA_DIR / name).read_bytes()
-        assert hashlib.sha256(data).hexdigest() == digest, name
-
-
-def test_a_tampered_vendored_schema_is_refused(tmp_path, monkeypatch):
-    from livingproof_sim_mujoco import world_shapes
-
-    copy = tmp_path / "schema"
-    shutil.copytree(world_shapes.SCHEMA_DIR, copy)
-    target = copy / "world-0.3.schema.json"
-    target.write_text(target.read_text().replace('"minItems": 2', '"minItems": 1', 1))
-    monkeypatch.setattr(world_shapes, "SCHEMA_DIR", copy)
-    world_shapes._load_schema.cache_clear()
-    world_shapes._schema_pin.cache_clear()
-    try:
-        with pytest.raises(hallway.Unsupported, match="checksum"):
-            hallway.supported(t._world())
-    finally:
-        world_shapes._load_schema.cache_clear()
-        world_shapes._schema_pin.cache_clear()
+    with pytest.raises(realization.Unsupported):
+        realization.supported(world)
 
 
 @pytest.mark.parametrize(
@@ -194,5 +143,5 @@ def test_a_tampered_vendored_schema_is_refused(tmp_path, monkeypatch):
 def test_duplicate_names_are_unsupported_not_a_mujoco_error(edit):
     world = t._world()
     edit(world)
-    with pytest.raises(hallway.Unsupported, match="name"):
-        hallway.supported(world)
+    with pytest.raises(realization.Unsupported, match="name"):
+        realization.supported(world)

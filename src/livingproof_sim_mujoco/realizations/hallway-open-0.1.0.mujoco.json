@@ -1,7 +1,8 @@
 {
-  "fixture": "hallway-open",
-  "content_version": "0.1.0",
-  "note": "MuJoCo-only settings. Geometry and named places come from world.json and are never overridden here.",
+  "world_id": "hallway-open",
+  "world_version": "0.1.0",
+  "world_format": "livingproof-world/0.1",
+  "note": "MuJoCo-only settings. Geometry and named places come from the caller's world spec and are never overridden here.",
   "option": {"timestep": 0.002, "integrator": "implicitfast", "gravity": [0.0, 0.0, -9.81], "cone": "pyramidal"},
   "contact": {"solref": [0.005, 1.0], "solimp": [0.95, 0.99, 0.001, 0.5, 2.0], "friction": [1.0, 0.005, 0.0001], "condim": 3, "margin": 0.0},
   "probe": {

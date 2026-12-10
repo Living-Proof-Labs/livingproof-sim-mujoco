@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The distributed media extra must enforce the patched Pillow floor."""
+"""Built wheel metadata and contents: requirements, no extras, and no vendored world files."""
 
 import email
 import os
@@ -12,16 +12,41 @@ from packaging.requirements import Requirement
 import pytest
 
 
+# World specs and their release manifests live in livingproof-worlds, never in the wheel.
+WORLD_FILES = ("world.json", "release.json")
+
+
 @pytest.fixture(scope="module")
-def metadata(tmp_path_factory):
-    wheel = os.environ.get("TEST_WHEEL")
-    if not wheel:
+def wheel(tmp_path_factory) -> Path:
+    """The wheel under test: TEST_WHEEL (the packaging run) or a fresh ``uv build``."""
+    built = os.environ.get("TEST_WHEEL")
+    if not built:
         out = tmp_path_factory.mktemp("wheel")
         subprocess.run(["uv", "build", "--wheel", "--out-dir", str(out)], check=True)
-        wheel = next(out.glob("*.whl"))
-    with zipfile.ZipFile(Path(wheel)) as archive:
+        built = next(out.glob("*.whl"))
+    return Path(built)
+
+
+def wheel_names(wheel: Path) -> list[str]:
+    with zipfile.ZipFile(wheel) as archive:
+        return archive.namelist()
+
+
+def world_files(names: list[str], files=WORLD_FILES) -> list[str]:
+    return [n for n in names if n.rsplit("/", 1)[-1] in files]
+
+
+@pytest.fixture(scope="module")
+def metadata(wheel):
+    with zipfile.ZipFile(wheel) as archive:
         name = next(n for n in archive.namelist() if n.endswith(".dist-info/METADATA"))
         return email.message_from_bytes(archive.read(name))
+
+
+def test_wheel_has_no_world_or_release_file_and_ships_the_realizations(wheel):
+    names = wheel_names(wheel)
+    assert world_files(names) == []
+    assert "livingproof_sim_mujoco/realizations/hallway-open-0.1.0.mujoco.json" in names
 
 
 def test_python_support_and_no_optional_extras(metadata):

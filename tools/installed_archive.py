@@ -3,7 +3,8 @@
 
 Run with ``python -I`` from the environment under test. The module must sit inside that
 environment, so a copy bundled in the shared image, the source tree or a link out of the
-environment cannot satisfy the check.
+environment cannot satisfy the check. The installed package must also carry no world spec
+or release manifest: those live in livingproof-worlds.
 """
 
 import sys
@@ -19,8 +20,23 @@ def require_inside(module_file, prefix):
     return module
 
 
+WORLD_FILES = ("world.json", "release.json")
+
+
+def require_no_world_files(package_dir):
+    """Refuse an installed package that carries a world spec or release manifest."""
+    found = sorted(
+        str(p.relative_to(package_dir))
+        for p in Path(package_dir).rglob("*")
+        if p.name in WORLD_FILES
+    )
+    if found:
+        raise SystemExit(f"installed package carries world files: {', '.join(found)}")
+
+
 if __name__ == "__main__":
     import livingproof_sim_mujoco
 
     module = require_inside(livingproof_sim_mujoco.__file__, sys.prefix)
+    require_no_world_files(module.parent)
     print(f"installed livingproof_sim_mujoco from {module}", flush=True)
