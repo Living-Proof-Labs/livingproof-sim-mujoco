@@ -6,6 +6,8 @@ Start with real headless physics:
 livingproof-sim-mujoco --model builtin:falling --steps 100 --headless
 ```
 
+To run through the livingproof-sim contract, see [Use as a simulator](simulator.md).
+
 The sphere falls from height 1 to approximately 0.801838 in 0.2 simulated seconds.
 The command emits JSON; a successful exit is engine evidence, never robot capability evidence.
 Use trusted local models. Native parsing is not a security sandbox.
