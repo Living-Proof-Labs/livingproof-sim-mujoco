@@ -11,7 +11,9 @@ import copy
 import json
 from pathlib import Path
 import re
+import tomllib
 
+from packaging.requirements import Requirement
 import pytest
 from test_wheel_metadata import wheel, wheel_names, world_files  # noqa: F401  (fixture)
 from world_fixtures import declared, spec
@@ -22,7 +24,26 @@ ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "src" / "livingproof_sim_mujoco"
 REALIZATIONS = sorted((PKG / "realizations").glob("*.mujoco.json"))
 PINNED_WORLDS = re.compile(r"livingproof-worlds.*(v\d+\.\d+\.\d+|\b[0-9a-f]{40}\b)")
-FORBIDDEN_TEXT = ("release_sha256", "robot-capability-specs")
+# The pinned-world loader, its pin files and the old conformance-result contract.
+FORBIDDEN_TEXT = (
+    "release_sha256",
+    "robot-capability-specs",
+    "pins.json",
+    "same-bytes.json",
+    "load_fixture",
+    "vendored_world",
+    "livingproof-world-result",
+)
+# Deleted outright by #381: world loading, the result emitter and its vendored contract.
+REMOVED = (
+    "src/livingproof_sim_mujoco/worlds",
+    "src/livingproof_sim_mujoco/contract",
+    "src/livingproof_sim_mujoco/contract.py",
+    "src/livingproof_sim_mujoco/hallway.py",
+    "src/livingproof_sim_mujoco/scene.py",
+    "tools/hallway.py",
+    "tools/pin_contract.py",
+)
 
 
 def test_no_world_release_notes_hallway_world_or_schema_under_src():
@@ -33,6 +54,18 @@ def test_no_world_release_notes_hallway_world_or_schema_under_src():
     hallway = [p for p in dirs if p.parent.name == "worlds" and p.name.startswith("hallway-")]
     assert hallway == []
     assert [p for p in dirs if p.name == "schema"] == []
+
+
+def test_world_loading_and_result_contract_paths_are_gone():
+    assert [path for path in REMOVED if (ROOT / path).exists()] == []
+
+
+def test_the_world_schema_validator_is_not_a_dependency():
+    data = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    names = [Requirement(r).name for r in data["project"]["dependencies"]]
+    for group in data.get("dependency-groups", {}).values():
+        names += [Requirement(r).name for r in group if isinstance(r, str)]
+    assert "jsonschema" not in names
 
 
 def test_no_src_file_pins_livingproof_worlds_or_names_the_old_contract():
