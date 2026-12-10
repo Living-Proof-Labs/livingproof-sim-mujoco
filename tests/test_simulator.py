@@ -488,6 +488,15 @@ def test_a_robot_without_control_is_rejected(tmp_path):
         sim.run_with_robot({"steps": 1}, _ModelOnly())
 
 
+def test_runtime_requires_python_3_12_for_the_contract():
+    """livingproof-sim 1.5.0 does not install on Python 3.11."""
+    package = (ROOT / "tools" / "package.py").read_text()
+    assert "sys.version_info[:2] != (3, 12)" in package
+    assert "python3 (>= 3.12), python3 (<< 3.13)" in package
+    assert "python:3.12.16-slim-bookworm@" in (ROOT / "Dockerfile").read_text()
+    assert "MUJOCO_LOG.TXT" in (ROOT / ".gitignore").read_text()
+
+
 def test_simulator_page_is_linked_from_the_manual():
     page = (ROOT / "docs" / "simulator.md").read_text()
     assert "livingproof.sims" in page
