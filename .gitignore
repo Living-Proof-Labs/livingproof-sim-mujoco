@@ -7,3 +7,4 @@ artifacts/
 _build_provenance.json
 
 .cache/
+MUJOCO_LOG.TXT

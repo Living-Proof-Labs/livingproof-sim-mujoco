@@ -7,13 +7,21 @@ name = "livingproof-sim-mujoco"
 dynamic = ["version"]
 description = "Bounded native MuJoCo model loading and headless physics stepping"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "Apache-2.0"
 # Draft: pin the first verified eligible Specs version and regenerate uv.lock before merging.
-dependencies = ["mujoco>=3.17.0", "numpy>=2.4.6,<3", "livingproof-common>=1.0.78"]
+dependencies = [
+    "mujoco>=3.17.0",
+    "numpy>=2.4.6,<3",
+    "livingproof-common>=1.0.78",
+    "livingproof-sim>=1.5.0",
+]
 
 [project.scripts]
 livingproof-sim-mujoco = "livingproof_sim_mujoco.cli:main"
+
+[project.entry-points."livingproof.sims"]
+mujoco = "livingproof_sim_mujoco.simulator:MujocoSimulator"
 
 [tool.hatch.metadata]
 allow-direct-references = true

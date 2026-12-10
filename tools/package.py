@@ -196,7 +196,7 @@ def build_debian(out: Path):
         control.mkdir()
         deb_version = package_version.replace(".dev", "~dev")
         (control / "control").write_text(
-            f"Package: livingproof-sim-mujoco\nVersion: {deb_version}\nArchitecture: amd64\nDepends: python3 (>= 3.11), python3 (<< 3.12), libc6 (>= 2.36), libstdc++6, libgcc-s1\nMaintainer: Living Proof Labs <rivet@rollerbot.ai>\nDescription: Native MuJoCo headless physics command with bundled locked engine\n"
+            f"Package: livingproof-sim-mujoco\nVersion: {deb_version}\nArchitecture: amd64\nDepends: python3 (>= 3.12), python3 (<< 3.13), libc6 (>= 2.36), libstdc++6, libgcc-s1\nMaintainer: Living Proof Labs <rivet@rollerbot.ai>\nDescription: Native MuJoCo headless physics command with bundled locked engine\n"
         )
         notice = stage / "usr/share/doc/livingproof-sim-mujoco/copyright"
         notice.parent.mkdir(parents=True)
@@ -227,9 +227,9 @@ def main():
         help="Build a Debian candidate from the existing wheelhouse",
     )
     args = parser.parse_args()
-    if sys.version_info[:2] != (3, 11) or platform.machine() != "x86_64":
+    if sys.version_info[:2] != (3, 12) or platform.machine() != "x86_64":
         raise SystemExit(
-            "Release packaging requires Python 3.11 on Linux amd64. Use task package in Docker."
+            "Release packaging requires Python 3.12 on Linux amd64. Use task package in Docker."
         )
     out = Path("dist")
     if args.debian_only:

@@ -15,6 +15,15 @@ livingproof-sim-mujoco --model ./scene.xml --steps 1000 --timeout 10
 livingproof-sim-mujoco --version
 ```
 
+## Use as a simulator
+
+The package implements the livingproof-sim contract (`livingproof-sim>=1.5.0`) and
+registers `mujoco` under the `livingproof.sims` entry-point group.
+`load_sim("mujoco")` returns a `MujocoSimulator` with `setup`, `run`, `stop`, and
+`run_with_robot`. The caller passes the world spec; this package builds it through
+its MuJoCo realization and does not fetch or replace a spec. See
+[Use as a simulator](docs/simulator.md).
+
 The built-in sphere falls freely under gravity: 100 steps advance 0.2 simulation
 seconds and lower its z coordinate. This is engine evidence, never a robot
 capability PASS. The installed CLI has no viewer, robot control, adapter or general runner.

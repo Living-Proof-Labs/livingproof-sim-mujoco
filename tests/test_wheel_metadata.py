@@ -50,7 +50,7 @@ def test_wheel_has_no_world_or_release_file_and_ships_the_realizations(wheel):
 
 
 def test_python_support_and_no_optional_extras(metadata):
-    assert metadata["Requires-Python"] == ">=3.11"
+    assert metadata["Requires-Python"] == ">=3.12"
     assert metadata.get_all("Provides-Extra") is None
 
 

@@ -36,6 +36,7 @@ nav:
       - Repository overview: overview.md
       - Command reference: docs/command.md
       - World realization: docs/realization.md
+      - Use as a simulator: docs/simulator.md
       - Verification: docs/verification.md
       - Release: docs/release.md
       - Releases: docs/releases.md

@@ -11,13 +11,15 @@ Python wheels, source archives, the offline wheelhouse and a versioned Docker
 runtime image are release products. A Debian 12 amd64 package is optional. Wheels are pure Python wrappers but
 require native MuJoCo and NumPy wheels. ARM, Windows and macOS are unverified.
 The Debian package bundles locked Python dependencies, preserving their license
-metadata, and depends on Debian's Python 3.11 and native libraries.
+metadata, and depends on Python 3.12 and native libraries. The livingproof-sim
+contract this package implements requires Python 3.12. Debian 12's default
+Python is 3.11, so that optional package does not install there.
 
 `task package` builds the wheel, source archive and offline wheelhouse.
 `task smoke` installs the Python product and exercises real physics. After
 packaging, `task smoke:debian` builds and tests a separate Debian candidate.
 Install offline with `pip install --no-index --no-deps wheelhouse/*.whl` in a
-Python 3.11 Linux amd64 environment. Install Debian with
+Python 3.12 Linux amd64 environment. Install Debian with
 `sudo apt install ./livingproof-sim-mujoco_*_amd64.deb`. Do not use sudo for Task.
 
 The workflow reuses collaboration-guidelines v9.10.5 semantic-release to create
