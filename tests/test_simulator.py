@@ -283,6 +283,16 @@ def test_non_mapping_robot_model_is_rejected():
         MujocoSimulator().setup({"world": _world(), "robot_model": ["not", "a", "mapping"]})
 
 
+def test_attaching_a_robot_does_not_surface_the_empty_prefix_notice(tmp_path):
+    import warnings
+
+    path = _file(tmp_path)
+    sim = MujocoSimulator()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        sim.setup({"world": _world(), "robot_model": _model(path)})
+
+
 def test_hallway_open_with_a_test_model(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
