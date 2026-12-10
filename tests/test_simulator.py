@@ -492,6 +492,17 @@ def test_an_unstable_target_is_an_execution_error(tmp_path):
     assert len(robot.calls) < 200
 
 
+def test_a_non_finite_state_is_instability_without_a_new_warning():
+    from livingproof_sim_mujoco.simulator import _instability, _warning_counts
+
+    sim = MujocoSimulator()
+    sim.setup({"world": _world()})
+    sim._data.qvel[0] = float("nan")
+    detail = _instability(sim._data, _warning_counts(sim._data))
+    assert detail is not None
+    assert "non-finite qvel" in detail
+
+
 def test_returned_run_time_never_decreases(tmp_path):
     sim = MujocoSimulator()
     sim.setup({"world": _world()})
