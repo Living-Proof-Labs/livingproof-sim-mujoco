@@ -218,7 +218,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > artifacts/release.json
           python3 tools/released_manual.py
       - id: build-manual
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@64040a8e86a338823f626e54cee58e459a773a42 # v1.2.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@bbfcca6a52dc90ec06253f831a5a8f9e91bfba40 # v1.2.3
         with:
           mode: release
           version: ${{ env.VERSION }}
@@ -395,7 +395,7 @@ jobs:
           DEBIAN_OUTCOME: ${{ steps.debian.outcome }}
         run: python3 tools/release_assets.py
       - name: Attach tested assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.10
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.11
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
