@@ -173,7 +173,7 @@ def test_ci_plans_docs_on_every_main_push_and_does_not_change_when_releases_are_
     deploy = jobs["deploy-docs"]
     assert "docs-plan" in deploy["needs"]
     assert "needs.docs-plan.outputs.deploy == 'true'" in deploy["if"]
-    # Release cutting is unchanged: pin-only still suppresses semantic-release.
+    # The release job still runs only when classification reports a release is needed.
     assert "release-needed == 'true'" in jobs["release"]["if"]
     assert jobs["release-boundary"]["outputs"]["release-needed"].startswith(
         "${{ steps.classify.outputs.release-needed"

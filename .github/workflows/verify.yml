@@ -101,8 +101,6 @@ jobs:
           if-no-files-found: error
   test-arm64:
     name: verify (arm64)
-    # #38: the zero-command stand must also run on arm64. Same development image,
-    # same EGL command as Taskfile.runtime.yml's test task, no -k exclusion.
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
@@ -315,7 +313,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Classify unreleased robot test-pin changes
+      - name: Record normal release handling
         id: classify
         run: python3 tools/release_boundary.py
   release:
