@@ -21,14 +21,11 @@ from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
 import mujoco
-import numpy as np
 
 from livingproof_sim_mujoco import world_shapes
 
 REALIZATIONS = Path(__file__).parent / "realizations"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
-# Named places are compiled into a composed robot model as sites with this prefix.
-PLACE = "place:"
 # The probe body starts this far above the world origin (MuJoCo-only test equipment).
 START_Z = 0.75
 # Physics values every realization must use. They were fixed by the hallway probe contract
@@ -46,8 +43,8 @@ SUPPORTED_FORMAT = "livingproof-world/0.1"
 # axis-aligned box, so the same MJCF mapping applies.
 # Format 0.3 keeps those keys and adds a `traversals` list of
 # {name, from, start, route, finish} naming existing places. Geometry and
-# places still map the same way; compose / add_world / initial_state expose
-# the named start, route and finish places.
+# places still map the same way, so the named start, route and finish places
+# are sites in the compiled model.
 SUPPORTED_FORMATS = (SUPPORTED_FORMAT, "livingproof-world/0.2", "livingproof-world/0.3")
 GEOMETRY_KEYS = {"name", "type", "role", "centre", "size"}
 PLACE_KEYS = {
@@ -135,7 +132,7 @@ def _shape(fid: str, ver: str, value, check):
 
 
 def supported(world: dict) -> None:
-    """Raise Unsupported for the first declared feature this adapter cannot map."""
+    """Raise Unsupported for the first declared feature this realization cannot map."""
     fid, ver = world.get("id", "?"), world.get("content_version", "?")
     if world.get("format") not in SUPPORTED_FORMATS:
         raise Unsupported(fid, ver, f"world format {world.get('format')!r}")
@@ -363,38 +360,3 @@ def start_z() -> float:
 
 def compile_model(xml: str) -> mujoco.MjModel:
     return mujoco.MjModel.from_xml_string(xml)
-
-
-def add_world(spec: mujoco.MjSpec, world: dict) -> list[str]:
-    """Add the world's walls (visual only) and places (sites) to a robot spec; return wall names.
-
-    Walls have contype 0 and conaffinity 0, so they create no contact solver pairs; wall
-    clearance is measured geometrically. Places are sites named ``place:<name>``.
-    """
-    walls = []
-    for geom in world["geometry"]:
-        if geom["role"] != "wall":
-            continue
-        g = spec.worldbody.add_geom()
-        g.name, g.type = geom["name"], mujoco.mjtGeom.mjGEOM_BOX
-        g.size = [s / 2 for s in geom["size"]]
-        g.pos = geom["centre"]
-        g.contype = g.conaffinity = 0
-        g.rgba = [0.55, 0.6, 0.7, 0.45]
-        walls.append(geom["name"])
-    for place in world["places"]:
-        site = spec.worldbody.add_site()
-        site.name = PLACE + place["name"]
-        site.pos = place.get("position") or place.get("reference") or [0.0, 0.0, 0.0]
-        yaw = math.radians(place.get("yaw_deg", 0.0))
-        site.quat = [math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)]
-        site.size = [0.03, 0.03, 0.03]
-        site.rgba = [0.1, 0.6, 0.2, 0.5]
-    return walls
-
-
-def place_pose(model: mujoco.MjModel, name: str) -> tuple[np.ndarray, float]:
-    """Position and yaw of a named world place, read from the compiled model."""
-    site = model.site(PLACE + name)
-    w, _, _, z = model.site_quat[site.id]
-    return model.site_pos[site.id].copy(), 2 * math.atan2(z, w)

@@ -293,6 +293,28 @@ def test_attaching_a_robot_does_not_surface_the_empty_prefix_notice(tmp_path):
         sim.setup({"world": _world(), "robot_model": _model(path)})
 
 
+def test_generic_robot_model_sensors_and_targets(tmp_path):
+    """The caller supplies the model. Sensors come back, and targets come from the robot.
+
+    This is the replacement for the removed composition adapter. The robot is the
+    test body in this file. Nothing here imports a robot maker.
+    """
+    path = _file(tmp_path)
+    described = _model(path)
+    sim = MujocoSimulator()
+    sim.setup({"world": _world(), "robot_model": described})
+    robot = _Robot(described, targets=[{"lift-act": 40.0}])
+    observations = sim.run_with_robot({"steps": 5, "command": {"velocity": [0.5]}}, robot)
+    assert observations[0].values["base_pose"]["position"] == pytest.approx([-1.5, 0.25, 0.2])
+    assert observations[0].values["sensors"]["imu-gyro"] == pytest.approx([0.0, 0.0, 0.0])
+    assert robot.calls[0][0]["sensors"]["imu-gyro"] == pytest.approx([0.0, 0.0, 0.0])
+    assert robot.calls[0][1] == {"velocity": [0.5]}
+    assert (
+        observations[-1].values["base_pose"]["position"][2]
+        > observations[0].values["base_pose"]["position"][2]
+    )
+
+
 def test_hallway_open_with_a_test_model(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()

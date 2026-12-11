@@ -24,9 +24,11 @@ compiled model records the spec it was built from as the custom text `livingproo
 (a `sha256` that is not 64 lowercase hex characters is a `ValueError`). This package does not
 hash the document or verify the digest; integrity checking belongs to the caller.
 
-`compose.place(robot, name, world, spawn)` and `compose.attach_world(model, world)` add the
-same spec's walls (visual only) and named places (sites `place:<name>`, read back with
-`realization.place_pose`) to a robot model.
+`MujocoSimulator.setup` builds that same MJCF. When the caller supplies a robot model, the
+simulator attaches the caller's MJCF at the world origin and checks that the named base body,
+keyframe, actuators and sensors are in the compiled model. It does not move the base onto a
+named start place. A keyframe in the caller's model is applied as stored. See
+[Use as a simulator](simulator.md).
 
 ## How a realization declares its spec
 
@@ -46,8 +48,8 @@ Translation refuses, before building any model:
   the expected and the received id, version and format;
 - a world id and version with no realization: `UNSUPPORTED: <world> <version>: no MuJoCo realization`.
 
-Realizations today: `hallway-open` 0.1.0 (`livingproof-world/0.1`) and `hallway-corner`
-0.1.0 (`livingproof-world/0.2`).
+Realizations today: `hallway-open` 0.1.0 (`livingproof-world/0.1`), `hallway-corner`
+0.1.0 (`livingproof-world/0.2`), and `hallway-corner` 0.2.0 (`livingproof-world/0.3`).
 
 ## What is translated
 
