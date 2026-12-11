@@ -80,7 +80,12 @@ def test_sha256_must_be_a_hex_digest(world, bad):
 
 
 @pytest.mark.parametrize(
-    "name", ["hallway-open/0.1.0/world.json", "hallway-corner/0.1.0/world.json"]
+    "name",
+    [
+        "hallway-open/0.1.0/world.json",
+        "hallway-corner/0.1.0/world.json",
+        "hallway-corner/0.2.0/world.json",
+    ],
 )
 def test_every_realization_builds_the_spec_it_declares(name):
     doc, digest = spec(name)
@@ -340,7 +345,11 @@ PINNED_LITERALS = {
     "probe.friction[0]": 0.1,
     "probe.max_speed": 0.25,
 }
-BOTH = ["hallway-open/0.1.0/world.json", "hallway-corner/0.1.0/world.json"]
+BOTH = [
+    "hallway-open/0.1.0/world.json",
+    "hallway-corner/0.1.0/world.json",
+    "hallway-corner/0.2.0/world.json",
+]
 
 
 def _realization_file(name):

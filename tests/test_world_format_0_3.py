@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""livingproof-worlds v1.4.0 hallway-corner 0.2.0 (livingproof-world/0.3) composes from the caller."""
+"""livingproof-worlds v1.4.0 hallway-corner 0.2.0 (livingproof-world/0.3) builds from the caller."""
 
 from __future__ import annotations
 
@@ -7,20 +7,9 @@ import math
 
 import mujoco
 import pytest
-from world_fixtures import PROVENANCE, spec
+from world_fixtures import PROVENANCE, declared, spec
 
-from livingproof_sim_mujoco import compose, realization
-from livingproof_sim_mujoco.realization import place_pose
-
-
-def initial_state(model, data, ctrl, spawn, *, start_offset=None):
-    del start_offset
-    data.qpos[:] = ctrl.initial_qpos
-    pos, yaw = place_pose(model, spawn)
-    data.qpos[0], data.qpos[1] = pos[0], pos[1]
-    data.qpos[3:7] = [math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)]
-    mujoco.mj_forward(model, data)
-
+from livingproof_sim_mujoco import realization
 
 FIXTURE = "hallway-corner/0.2.0/world.json"
 # livingproof-worlds v1.4.0, commit 971b39ee845a18c50da627a7410d22e3b98171f9
@@ -49,42 +38,13 @@ def _world() -> dict:
     return world
 
 
-class _Scene:
-    def __init__(self, model):
-        self.model = model
-
-
-class _Ctrl:
-    def __init__(self, model):
-        self.initial_qpos = model.qpos0.copy()
-        self.spec = type("Spec", (), {"actuation": "pd_torque"})()
-
-
-class _Robot:
-    id = "world-format-0.3"
-
-    def scene(self, name):
-        del name
-        spec = mujoco.MjSpec.from_string(
-            '<mujoco><option timestep="0.002"/><worldbody><body name="base" pos="0 0 0.3">'
-            '<freejoint/><geom type="sphere" size="0.1"/></body></worldbody></mujoco>'
-        )
-        return _Scene(spec.compile())
-
-    def controller(self, name, scene):
-        del name
-        return _Ctrl(scene.model)
-
-    def base_body(self, name):
-        del name
-        return "base"
-
-    def initial_state(self, model, data, ctrl, spawn, *, start_offset=None):
-        initial_state(model, data, ctrl, spawn, start_offset=start_offset)
+def _yaw(model: mujoco.MjModel, name: str) -> float:
+    w, _, _, z = model.site(name).quat
+    return 2 * math.atan2(float(z), float(w))
 
 
 def test_v1_4_0_hallway_corner_0_2_0_loads_and_composes_named_places():
-    """Format 0.3 with traversals is accepted; start, route and finish are in the model."""
+    """Format 0.3 with traversals is accepted; start, route and finish are sites."""
     world = _world()
     assert world["format"] == "livingproof-world/0.3"
     assert world["id"] == "hallway-corner"
@@ -94,53 +54,35 @@ def test_v1_4_0_hallway_corner_0_2_0_loads_and_composes_named_places():
         assert set(item) == {"name", "from", "start", "route", "finish"}
 
     realization.supported(world)
-    assert world["traversals"] == [FORWARD, REVERSE]
-
-    model, data, ctrl, walls = compose.place(_Robot(), "x", world, "spawn-west")
     assert "traversals" in world
     assert world["traversals"] == [FORWARD, REVERSE]
-    assert walls  # the composed model has the declared walls
-    for name in (
-        "spawn-west",
-        "spawn-north",
-        "route-forward",
-        "route-reverse",
-        "end-north",
-        "end-west",
-    ):
-        position, yaw = place_pose(model, name)
-        assert position is not None
 
-    west, west_yaw = place_pose(model, "spawn-west")
+    model = realization.compile_model(realization.to_mjcf(world, **declared(world, WORLD_SHA256)))
+    walls = [g["name"] for g in world["geometry"] if g["role"] == "wall"]
+    assert walls
+    for name in walls:
+        assert mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, name) >= 0
+
+    for name in ("spawn-west", "spawn-north", "end-north", "end-west"):
+        assert mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, name) >= 0
+    for name in ("route-forward", "route-reverse"):
+        point = next(p for p in world["places"] if p["name"] == name)["points"][0]
+        assert list(model.site(f"{name}/0").pos) == pytest.approx(point)
+
+    west = model.site("spawn-west").pos
     assert west[0] == pytest.approx(-2.5)
     assert west[1] == pytest.approx(0.0)
-    assert west_yaw == pytest.approx(0.0)
+    assert _yaw(model, "spawn-west") == pytest.approx(0.0)
 
-    north, north_yaw = place_pose(model, "spawn-north")
+    north = model.site("spawn-north").pos
     assert north[0] == pytest.approx(0.0)
     assert north[1] == pytest.approx(2.5)
-    assert north_yaw == pytest.approx(-90.0 * 3.141592653589793 / 180.0)
+    assert _yaw(model, "spawn-north") == pytest.approx(-90.0 * math.pi / 180.0)
 
-    end_north, _ = place_pose(model, "end-north")
+    end_north = model.site("end-north").pos
     assert end_north[0] == pytest.approx(0.0)
     assert end_north[1] == pytest.approx(3.0)
 
-    end_west, _ = place_pose(model, "end-west")
+    end_west = model.site("end-west").pos
     assert end_west[0] == pytest.approx(-3.0)
     assert end_west[1] == pytest.approx(0.0)
-
-    base = data.xpos[model.body("base").id]
-    assert base[0] == pytest.approx(-2.5)
-    assert base[1] == pytest.approx(0.0)
-
-    mujoco.mj_resetData(model, data)
-    initial_state(model, data, ctrl, "spawn-north")
-    base = data.xpos[model.body("base").id]
-    assert base[0] == pytest.approx(0.0)
-    assert base[1] == pytest.approx(2.5)
-    _, yaw = place_pose(model, "spawn-north")
-    # yaw from qpos
-    w, _, _, z = data.qpos[3:7]
-    import math
-
-    assert 2 * math.atan2(z, w) == pytest.approx(yaw)

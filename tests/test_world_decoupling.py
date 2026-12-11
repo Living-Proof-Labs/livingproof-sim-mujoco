@@ -92,7 +92,7 @@ def test_every_realization_declares_its_world_spec():
 
 @pytest.mark.parametrize(
     "field, value",
-    [("id", "hallway-other"), ("content_version", "9.9.9"), ("format", "livingproof-world/0.3")],
+    [("id", "hallway-other"), ("content_version", "9.9.9"), ("format", "livingproof-world/9")],
 )
 @pytest.mark.parametrize("path", REALIZATIONS, ids=lambda p: p.name)
 def test_translation_refuses_a_spec_with_another_id_version_or_format(path, field, value):
