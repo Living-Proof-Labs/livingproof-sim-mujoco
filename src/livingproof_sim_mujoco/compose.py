@@ -243,8 +243,7 @@ def require_composed(
 def place(robot, name: str, world: dict, spawn: str, start_offset=None):
     """Compose the world, place the robot, and refuse a missing wall or an origin start.
 
-    Returns ``(model, data, ctrl, wall names)``. The policy is the caller's:
-    this function does not step.
+    Returns ``(model, data, ctrl, wall names)``. This function does not step.
     """
     scene, spec, directory = _scene_and_spec(robot, name)
     model, walls = attach_world(scene.model, world, spec, directory)

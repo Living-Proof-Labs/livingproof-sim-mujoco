@@ -89,7 +89,5 @@ is applied.
 
 ## What stays where it was
 
-Importing the package pins the CPU dispatch in `cpu.py` before a policy library can
-load, so repeated runs on one machine match. The headless command's worker-process
-deadline is unchanged. These contract methods run in the caller's process; the runner
-owns that process.
+The headless command's worker-process deadline is unchanged. These contract methods
+run in the caller's process; the runner owns that process.

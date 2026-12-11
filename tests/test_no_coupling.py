@@ -42,8 +42,10 @@ FORBIDDEN_IMPORT_PATTERNS = (
     "onnxruntime",
     "onnx",
     "torch",
+    "torchvision",
     "mcap",
     "imageio",
+    "imageio_ffmpeg",
 )
 
 FORBIDDEN_TEXT = (
@@ -68,6 +70,21 @@ def _matches_forbidden_name(name: str) -> bool:
     return any(fnmatch.fnmatch(norm, pat) for pat in FORBIDDEN_IMPORT_PATTERNS)
 
 
+def _literal_module_root(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value:
+        return node.value.split(".")[0]
+    if isinstance(node, ast.JoinedStr):
+        parts: list[str] = []
+        for value in node.values:
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                parts.append(value.value)
+            else:
+                return None
+        text = "".join(parts)
+        return text.split(".")[0] if text else None
+    return None
+
+
 def _imported_roots(tree: ast.AST) -> set[str]:
     roots: set[str] = set()
     for node in ast.walk(tree):
@@ -79,6 +96,19 @@ def _imported_roots(tree: ast.AST) -> set[str]:
                 roots.add(node.module.split(".")[0])
             for alias in node.names:
                 roots.add(alias.name.split(".")[0])
+        elif isinstance(node, ast.Call):
+            func = node.func
+            called = (isinstance(func, ast.Name) and func.id == "import_module") or (
+                isinstance(func, ast.Attribute) and func.attr == "import_module"
+            )
+            if not called:
+                continue
+            candidates = list(node.args[:1])
+            candidates.extend(keyword.value for keyword in node.keywords if keyword.arg == "name")
+            for candidate in candidates:
+                root = _literal_module_root(candidate)
+                if root:
+                    roots.add(root)
     return roots
 
 
@@ -87,9 +117,9 @@ def test_forbidden_files_and_directories_do_not_exist():
     assert existing == [], f"Forbidden coupled paths still exist: {existing}"
 
 
-def test_no_forbidden_imports_in_src_or_tools():
+def test_no_forbidden_imports_in_src_tools_or_tests():
     hits: dict[str, list[str]] = {}
-    for folder in (ROOT / "src", ROOT / "tools"):
+    for folder in (ROOT / "src", ROOT / "tools", ROOT / "tests"):
         for path in sorted(folder.rglob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
             bad = sorted(name for name in _imported_roots(tree) if _matches_forbidden_name(name))

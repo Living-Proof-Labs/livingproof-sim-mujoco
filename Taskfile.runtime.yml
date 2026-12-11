@@ -27,7 +27,7 @@ tasks:
       - uv run --no-sync pytest tests/test_guidelines_pins.py --junitxml=artifacts/guidelines-pins.xml
       - uv run --no-sync pytest tests/test_verification_gate.py --junitxml=artifacts/verification-gate.xml
       - uv run --no-sync pytest tests/test_compose.py --junitxml=artifacts/compose.xml
-      - uv run --no-sync pytest tests/test_cpu_dispatch.py tests/test_release_workflow.py tests/test_release_boundary.py tests/test_prepare_pypi.py tests/test_deploy_freshness_auth.py tests/test_test_results.py tests/test_test_results_review.py tests/test_docs_catchup.py tests/test_release_commit_env.py tests/test_installed_archive.py --junitxml=artifacts/other.xml
+      - uv run --no-sync pytest tests/test_import_dispatch.py tests/test_release_workflow.py tests/test_release_boundary.py tests/test_prepare_pypi.py tests/test_deploy_freshness_auth.py tests/test_test_results.py tests/test_test_results_review.py tests/test_docs_catchup.py tests/test_release_commit_env.py tests/test_installed_archive.py --junitxml=artifacts/other.xml
   docs:reference:
     desc: Generate CLI reference from executable help
     cmds:
