@@ -21,7 +21,9 @@ The package implements the livingproof-sim contract (`livingproof-sim>=1.5.0`) a
 registers `mujoco` under the `livingproof.sims` entry-point group.
 `load_sim("mujoco")` returns a `MujocoSimulator` with `setup`, `run`, `stop`, and
 `run_with_robot`. The caller passes the world spec; this package builds it through
-its MuJoCo realization and does not fetch or replace a spec. See
+its MuJoCo realization and does not fetch or replace a spec. With the optional
+`media` extra (`livingproof-sim-mujoco[media]`) and a `media_dir` in the setup config,
+it also records a WebM screencast of each trial. See
 [Use as a simulator](docs/simulator.md).
 
 The built-in sphere falls freely under gravity: 100 steps advance 0.2 simulation

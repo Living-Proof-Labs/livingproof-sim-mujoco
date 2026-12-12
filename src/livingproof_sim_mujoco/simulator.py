@@ -25,7 +25,7 @@ from livingproof_sim.contract import (
     RobotController,
     SimulationObservation,
 )
-from livingproof_sim_mujoco import realization
+from livingproof_sim_mujoco import realization, screencast
 from livingproof_sim_mujoco.realization import Mismatch
 
 # qpos and qvel widths by MuJoCo joint type. A one-dof joint is reported as a
@@ -71,15 +71,21 @@ class MujocoSimulator:
         self._joints: dict[str, int] = {}
         self._sensors: dict[str, int] = {}
         self._targets: dict[str, float] = {}
+        self._media_dir: Path | None = None
 
     def setup(self, config: dict[str, Any]) -> None:
-        """Compile ``config['world']`` and, when given, spawn ``config['robot_model']``."""
+        """Compile ``config['world']`` and, when given, spawn ``config['robot_model']``.
+
+        With ``config['media_dir']`` each run also writes a screencast there.
+        """
         if not isinstance(config, Mapping):
             raise TypeError("setup config must be a mapping.")
         spec, world_id, world_version, digest = _world_request(config.get("world"))
         robot_model = _robot_model(config.get("robot_model"))
+        media_dir = screencast.media_dir(config.get("media_dir"))
         self._world = (spec, world_id, world_version, digest)
         self._install(robot_model)
+        self._media_dir = media_dir
 
     def run(self, trial: dict[str, Any]) -> list[SimulationObservation]:
         """Step the compiled world for ``trial['steps']`` control periods. No robot is called."""
@@ -117,6 +123,7 @@ class MujocoSimulator:
         self._actuators = {}
         self._joints = {}
         self._sensors = {}
+        self._media_dir = None
 
     def _require_ready(self, method: str) -> None:
         if not self._ready:
@@ -168,8 +175,38 @@ class MujocoSimulator:
             if not isinstance(command, Mapping):
                 raise TypeError("trial 'command' must be a mapping.")
             command = copy.deepcopy(dict(command))
+        name = screencast.file_name(trial) if self._media_dir is not None else None
         self._reset()
+        cast = None
+        if name is not None:
+            cast = screencast.Screencast(self._model, self._media_dir, name, self._base_body)
+        try:
+            observations = self._loop(steps, command, robot, cast)
+        except BaseException:
+            if cast is not None:
+                cast.abort()
+            raise
+        if cast is None:
+            return observations
+        # The reference goes on the last observation: the file is complete only now.
+        last = observations[-1]
+        observations[-1] = SimulationObservation(
+            step=last.step,
+            time_s=last.time_s,
+            values={**last.values, "media": [cast.finish()]},
+        )
+        return observations
+
+    def _loop(
+        self,
+        steps: int,
+        command: dict[str, Any],
+        robot: RobotController | None,
+        cast: screencast.Screencast | None,
+    ) -> list[SimulationObservation]:
         observations = [self._observe(0)]
+        if cast is not None:
+            cast.capture(self._data)
         for tick in range(1, steps + 1):
             if robot is not None:
                 sensors = copy.deepcopy(observations[-1].values)
@@ -186,6 +223,8 @@ class MujocoSimulator:
                         f"at time {before_time:.9f} s: {problem}."
                     )
             observations.append(self._observe(tick))
+            if cast is not None:
+                cast.capture(self._data)
         return observations
 
     def _reset(self) -> None:

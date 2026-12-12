@@ -19,7 +19,8 @@ open-loop path and calls no robot.
 
 ## Setup
 
-`setup(config)` reads the contract keys `world` and `robot_model`.
+`setup(config)` reads the contract keys `world` and `robot_model`, and the optional
+`media_dir` (see [Screencast](#screencast)).
 
 `world` is the caller's world spec. This package does not fetch or substitute a world.
 The value is a mapping:
@@ -57,6 +58,37 @@ An empty mapping keeps the previous targets. The setup `robot_model` wins over
 `robot.model().to_config()`; the robot's own model is used only when setup had none.
 
 Before `setup`, and after `stop`, both run methods raise `RuntimeError`.
+
+## Screencast
+
+With `media_dir` in the setup config, each `run` and `run_with_robot` also records a
+screencast of the trial into that directory. livingproof-verifier passes one by default
+(`--no-media` turns that off) and records the video in the run. Without `media_dir`
+nothing is rendered or written.
+
+- The file is `<media_dir>/<trial name>.webm`: WebM with VP9 video, 640×480, which
+  browsers play inline. The trial `name` must be a plain file name (letters, digits,
+  `.`, `_` and `-`, starting with a letter or digit), or the run is refused before it
+  steps. Without a `name` the file is `trial.webm`.
+- Frames are taken at most 25 times per simulation second, at the end of a control
+  period, and each is stamped with its simulation time, so the video plays at
+  simulation speed. A tracking camera follows `base_body` (or the probe).
+- Rendering uses a scratch copy of the simulation state, so the observations are the
+  same with or without a screencast.
+- When the trial completes, the last observation's `values` gain `media`: a list with
+  one entry `{"role": "screencast", "path", "media_type": "video/webm", "codec": "vp9",
+  "sha256", "bytes", "width", "height", "frames", "duration_s"}`. `path` is relative to
+  `media_dir`, and `sha256` is the digest of the finished file. The verifier records
+  the observations in the run evidence, so a report can find and check the video there.
+- When a trial ends early (a `StopRequested` or an error), the frames recorded so far
+  are kept in the file, but no observation is returned to carry the reference.
+
+Encoding needs PyAV, which is in the optional `media` extra:
+`pip install "livingproof-sim-mujoco[media]"`. If `media_dir` is set and PyAV is not
+installed, `setup` raises `RuntimeError` naming that extra and how to turn media off
+(`livingproof-verifier --no-media`, which leaves `media_dir` out). `setup` also refuses a
+`media_dir` that is not an existing directory. Offscreen rendering needs a headless GL:
+`MUJOCO_GL=osmesa`, as the livingproof image sets, or `MUJOCO_GL=egl`.
 
 ## Observations
 

@@ -17,6 +17,11 @@ dependencies = [
     "livingproof-sim>=1.5.0",
 ]
 
+[project.optional-dependencies]
+# PyAV encodes the optional trial screencast (setup config media_dir). 12.0.0 is the
+# first release with CPython 3.12 wheels; tests/test_screencast.py passes on it.
+media = ["av>=12.0.0"]
+
 [project.scripts]
 livingproof-sim-mujoco = "livingproof_sim_mujoco.cli:main"
 
