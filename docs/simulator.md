@@ -70,9 +70,13 @@ a copy of the previous observation's `values`. `command` is a copy of `trial["co
 or `{}` when the trial has none. The returned actuator targets apply to the next period.
 An empty mapping keeps the previous targets. The setup `robot_model` wins over
 `robot.model().to_config()`; the robot's own model is used only when setup had none.
-That model gets the same livingproof-sim robot model schema check as setup's `robot_model`:
-a missing or unknown key raises `ContractValidationError` with the same `key` (for example
-`robot_model.keyframe`) before anything is spawned or `control` is called.
+That model gets the same livingproof-sim robot model schema check as setup's
+`robot_model`: a missing or unknown key raises `ContractValidationError` with the same
+`key` (for example `robot_model.keyframe`) before anything is spawned or `control` is
+called. If `to_config()` returns something other than a mapping (for example a list, a
+string or `None`), `run_with_robot` raises `ContractValidationError` with `key`
+`robot_model`, also before anything is spawned. If `model()` or `to_config()` itself
+raises, the error is a `TypeError`.
 
 Both run methods check the trial with livingproof-sim's `validate_trial` before the first
 step: an unknown key, a negative `steps` or a `command` that is not a mapping raises

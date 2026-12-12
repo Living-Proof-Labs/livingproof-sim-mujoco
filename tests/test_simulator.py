@@ -517,6 +517,7 @@ def test_a_setup_refused_by_a_later_package_check_leaves_the_earlier_setup(tmp_p
     sim.setup({**BASE, "world": _world()})
     world_before = copy.deepcopy(sim._world)
     model_before = sim._model
+    geoms_before = sim._model.ngeom
     probe = _dump(sim.run({"steps": 2}))
     document, digest = spec("hallway-corner/0.2.0/world.json")
     other_world = {"spec": document, "sha256": digest}
@@ -527,13 +528,17 @@ def test_a_setup_refused_by_a_later_package_check_leaves_the_earlier_setup(tmp_p
     assert not isinstance(raised.value, ContractValidationError)
     assert sim._world == world_before
     assert sim._model is model_before
+    assert sim._model.ngeom == geoms_before
     assert sim._robot_model is None
     assert _dump(sim.run({"steps": 2})) == probe
     # A later install from the stored world (the robot's own model) builds the earlier world.
+    # The test robot sees the same observations in both hallways (Vera's N1 on #400), so the
+    # geom count is what tells them apart: hallway-corner has more geoms than hallway-open.
     fresh = MujocoSimulator()
     fresh.setup({**BASE, "world": _world()})
     expected = _dump(fresh.run_with_robot({"steps": 2}, _Robot(_model(path))))
     assert _dump(sim.run_with_robot({"steps": 2}, _Robot(_model(path)))) == expected
+    assert sim._model.ngeom == fresh._model.ngeom
 
 
 def test_stop_requested_propagates_unchanged(tmp_path):
