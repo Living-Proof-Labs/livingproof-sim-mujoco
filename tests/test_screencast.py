@@ -131,7 +131,7 @@ def test_open_loop_screencast_is_a_playable_webm_referenced_with_its_sha256(tmp_
     video = media / "probe-trial.webm"
     assert sorted(p.name for p in media.iterdir()) == ["probe-trial.webm"]
     assert reference == {
-        "role": "screencast",
+        "role": "video",
         "path": "probe-trial.webm",
         "media_type": "video/webm",
         "codec": "vp9",

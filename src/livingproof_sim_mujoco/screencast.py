@@ -143,7 +143,7 @@ class Screencast:
         os.replace(self._partial, target)
         content = target.read_bytes()
         return {
-            "role": "screencast",
+            "role": "video",
             "path": self.name,
             "media_type": MEDIA_TYPE,
             "codec": CODEC,

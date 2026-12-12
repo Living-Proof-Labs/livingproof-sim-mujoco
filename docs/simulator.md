@@ -76,7 +76,7 @@ nothing is rendered or written.
 - Rendering uses a scratch copy of the simulation state, so the observations are the
   same with or without a screencast.
 - When the trial completes, the last observation's `values` gain `media`: a list with
-  one entry `{"role": "screencast", "path", "media_type": "video/webm", "codec": "vp9",
+  one entry `{"role": "video", "path", "media_type": "video/webm", "codec": "vp9",
   "sha256", "bytes", "width", "height", "frames", "duration_s"}`. `path` is relative to
   `media_dir`, and `sha256` is the digest of the finished file. The verifier records
   the observations in the run evidence, so a report can find and check the video there.
