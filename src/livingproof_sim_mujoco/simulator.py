@@ -87,8 +87,9 @@ class MujocoSimulator:
         spec, world_id, world_version, digest = _world_request(config.get("world"))
         robot_model = _robot_model(config.get("robot_model"))
         media_dir = screencast.media_dir(config.get("media_dir"))
-        self._world = (spec, world_id, world_version, digest)
-        self._install(robot_model)
+        # The new world is stored by _install only once every check passes, so a config this
+        # package refuses (for example an actuator the MJCF lacks) leaves the earlier setup.
+        self._install((spec, world_id, world_version, digest), robot_model)
         self._media_dir = media_dir
 
     def run(self, trial: dict[str, Any]) -> list[SimulationObservation]:
@@ -102,8 +103,10 @@ class MujocoSimulator:
         """Step the world, calling ``robot.control`` once per control period.
 
         The setup ``robot_model`` wins. When setup had none, the robot's own
-        ``model().to_config()`` is spawned before the loop. Targets apply to
-        the next period. An empty mapping keeps the previous targets.
+        ``model().to_config()`` is checked against the same livingproof-sim robot model
+        schema as setup's ``robot_model`` (``ContractValidationError`` on a refusal) and then
+        spawned before the loop. Targets apply to the next period. An empty mapping keeps the
+        previous targets.
         """
         self._require_ready("run_with_robot")
         if not isinstance(robot, RobotController):
@@ -115,7 +118,8 @@ class MujocoSimulator:
                 raise TypeError(
                     "robot.model().to_config() must return the robot_model mapping."
                 ) from exc
-            self._install(_robot_model(described))
+            _check_robots_own_model(described)
+            self._install(self._world, _robot_model(described))
         return self._execute(trial, robot)
 
     def stop(self) -> None:
@@ -133,8 +137,12 @@ class MujocoSimulator:
         if not self._ready:
             raise RuntimeError(f"Simulator.setup() must be called before {method}().")
 
-    def _install(self, robot_model: dict[str, Any] | None) -> None:
-        spec, world_id, world_version, digest = self._world
+    def _install(
+        self,
+        world_request: tuple[dict[str, Any], str, str, str],
+        robot_model: dict[str, Any] | None,
+    ) -> None:
+        spec, world_id, world_version, digest = world_request
         xml = realization.to_mjcf(
             spec,
             world_id=world_id,
@@ -151,7 +159,8 @@ class MujocoSimulator:
         control_dt_s = _control_dt(robot_model) if robot_model is not None else DEFAULT_CONTROL_DT_S
         period_steps = _period_steps(control_dt_s, float(model.opt.timestep))
         # Assign only after the model is complete, so a refused spec or model leaves the
-        # previous setup in place.
+        # previous setup in place, world included.
+        self._world = world_request
         self._model = model
         self._data = mujoco.MjData(model)
         self._robot_model = robot_model
@@ -348,6 +357,17 @@ def _world_request(world: Any) -> tuple[dict[str, Any], str, str, str]:
             f"got id {spec_id!r} version {spec_version!r}"
         )
     return spec, spec_id, spec_version, digest
+
+
+def _check_robots_own_model(described: Any) -> None:
+    """Check ``robot.model().to_config()`` as setup checks its ``robot_model``.
+
+    livingproof-sim's setup schema is where the robot model schema is applied, so the
+    robot's own model goes through ``validate_setup`` inside an otherwise minimal setup
+    config. Only ``robot_model`` can fail there, and the error ``key`` is the same dotted
+    path (for example ``robot_model.keyframe``) a setup refusal gives.
+    """
+    validate_setup({"trial": "robot-model", "world": None, "robot": None, "robot_model": described})
 
 
 def _robot_model(raw: Any) -> dict[str, Any] | None:
