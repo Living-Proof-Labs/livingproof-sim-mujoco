@@ -48,7 +48,7 @@ The unchanged byte guard remains pinned to v9.15.0.
 The bot-only protected-main receiver authenticates the supplied same-repository
 `verify.yml` main-push run and its exact attempt. Both native test jobs, test
 publication, release assembly and the required gate must have succeeded. Complete
-job pagination is required. The sender need not have finished its remaining jobs. The receiver requires an
+job pagination is required. The sender need not have finished its remaining jobs: while it is between jobs its run may read queued, waiting, pending, requested or in_progress. The receiver requires an
 explicit originating `release_run_attempt` and reads that attempt endpoint, never
 the latest rerun. The release publication timestamp must fall inside that exact
 assembly job, with assembly beginning no more than 24 hours before preparation.
