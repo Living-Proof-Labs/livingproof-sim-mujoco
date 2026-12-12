@@ -19,6 +19,7 @@ from typing import Any
 
 import mujoco
 
+from livingproof_sim import validate_setup, validate_targets, validate_trial
 from livingproof_sim.contract import (
     DEFAULT_CONTROL_DT_S,
     DEFAULT_LOOP_STEPS,
@@ -76,10 +77,13 @@ class MujocoSimulator:
     def setup(self, config: dict[str, Any]) -> None:
         """Compile ``config['world']`` and, when given, spawn ``config['robot_model']``.
 
-        With ``config['media_dir']`` each run also writes a screencast there.
+        With ``config['media_dir']`` each run also writes a screencast there. The config is
+        first checked against livingproof-sim's setup schema (``validate_setup``), so an unknown
+        key or an incomplete ``robot_model`` raises ``ContractValidationError``.
         """
         if not isinstance(config, Mapping):
             raise TypeError("setup config must be a mapping.")
+        validate_setup(config)
         spec, world_id, world_version, digest = _world_request(config.get("world"))
         robot_model = _robot_model(config.get("robot_model"))
         media_dir = screencast.media_dir(config.get("media_dir"))
@@ -166,6 +170,7 @@ class MujocoSimulator:
     ) -> list[SimulationObservation]:
         if not isinstance(trial, Mapping):
             raise TypeError("trial must be a mapping.")
+        validate_trial(trial)
         steps = trial.get("steps", DEFAULT_LOOP_STEPS)
         if isinstance(steps, bool) or not isinstance(steps, int) or steps < 0:
             raise ValueError("trial 'steps' must be a non-negative integer.")
@@ -240,16 +245,12 @@ class MujocoSimulator:
     def _apply(self, returned: Any) -> None:
         if not isinstance(returned, Mapping):
             raise TypeError("robot.control() must return a mapping of actuator targets.")
+        # livingproof-sim's check: numbers only, finite, and only the model's actuators. It
+        # raises ContractValidationError whose key is the actuator name.
+        validate_targets(returned, self._robot_model)
         if not returned:
             return
-        targets: dict[str, float] = {}
-        for name, value in returned.items():
-            if not _is_number(value) or not math.isfinite(float(value)):
-                raise TypeError(f"actuator target {name!r} must be a number, got {value!r}.")
-            if name not in self._actuators:
-                raise ValueError(f"actuator target {name!r} is not in the model.")
-            targets[name] = float(value)
-        self._targets = targets
+        self._targets = {name: float(value) for name, value in returned.items()}
         for name, index in self._actuators.items():
             self._data.ctrl[index] = self._targets.get(name, 0.0)
 
