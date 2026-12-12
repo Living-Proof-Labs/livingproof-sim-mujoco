@@ -38,6 +38,10 @@ ROBOT_XML = """\
 """
 
 
+# livingproof-sim's setup schema requires trial, world and robot (#30).
+BASE = {"trial": "test-trial", "robot": None}
+
+
 def _world():
     document, digest = spec(OPEN)
     return {"spec": document, "sha256": digest}
@@ -51,6 +55,7 @@ def _model(tmp_path: Path) -> dict:
         "path": str(path),
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "base_body": "base",
+        "keyframe": None,
         "actuators": ["lift-act"],
         "sensors": ["imu-gyro"],
         "control_dt_s": 0.02,
@@ -82,7 +87,7 @@ def _dump(observations) -> list[dict]:
 
 def _run_robot(tmp_path: Path, media_dir: Path | None, steps: int = 40):
     sim = MujocoSimulator()
-    config = {"world": _world(), "robot_model": _model(tmp_path)}
+    config = {**BASE, "world": _world(), "robot_model": _model(tmp_path)}
     if media_dir is not None:
         config["media_dir"] = str(media_dir)
     sim.setup(config)
@@ -125,7 +130,7 @@ def test_open_loop_screencast_is_a_playable_webm_referenced_with_its_sha256(tmp_
     media = tmp_path / "media"
     media.mkdir()
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "media_dir": str(media)})
+    sim.setup({**BASE, "world": _world(), "media_dir": str(media)})
     observations = sim.run({"name": "probe-trial", "steps": 30})
     sim.stop()
     (reference,) = observations[-1].values["media"]
@@ -159,7 +164,7 @@ def test_a_stopped_trial_keeps_the_frames_it_recorded(tmp_path):
     media = tmp_path / "media"
     media.mkdir()
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(tmp_path), "media_dir": str(media)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(tmp_path), "media_dir": str(media)})
     with pytest.raises(StopRequested):
         sim.run_with_robot({"name": "stopped", "steps": 40}, _Robot(_model(tmp_path), stop_at=11))
     sim.stop()
@@ -173,7 +178,7 @@ def test_media_without_pyav_fails_naming_the_extra(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "av", None)
     sim = MujocoSimulator()
     with pytest.raises(RuntimeError, match=r"livingproof-sim-mujoco\[media\]") as raised:
-        sim.setup({"world": _world(), "media_dir": str(media)})
+        sim.setup({**BASE, "world": _world(), "media_dir": str(media)})
     assert "--no-media" in str(raised.value)
     with pytest.raises(RuntimeError, match="setup"):
         sim.run({"steps": 1})
@@ -183,7 +188,7 @@ def test_media_without_pyav_fails_naming_the_extra(tmp_path, monkeypatch):
 def test_media_dir_must_be_an_existing_directory(tmp_path, bad):
     value = str(tmp_path / bad) if bad == "missing" else bad
     with pytest.raises(ValueError, match="media_dir"):
-        MujocoSimulator().setup({"world": _world(), "media_dir": value})
+        MujocoSimulator().setup({**BASE, "world": _world(), "media_dir": value})
 
 
 @pytest.mark.parametrize(
@@ -193,7 +198,7 @@ def test_any_trial_name_records_a_video_under_a_safe_file_name(tmp_path, name):
     media = tmp_path / "media"
     media.mkdir()
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "media_dir": str(media)})
+    sim.setup({**BASE, "world": _world(), "media_dir": str(media)})
     observations = sim.run({"name": name, "steps": 1})
     expected = screencast.file_name({"name": name})
     assert [p.name for p in media.iterdir()] == [expected]
@@ -220,7 +225,7 @@ def test_safe_names_keep_their_file_name_and_others_get_a_cleaned_stem_and_hash(
 def test_without_media_dir_pyav_is_not_needed(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "av", None)
     sim = MujocoSimulator()
-    sim.setup({"world": _world()})
+    sim.setup({**BASE, "world": _world()})
     observations = sim.run({"name": "plain", "steps": 2})
     assert "media" not in observations[-1].values
 
@@ -230,7 +235,7 @@ def test_frames_carry_simulation_time_for_a_slow_control_period(tmp_path):
     media.mkdir()
     model = {**_model(tmp_path), "control_dt_s": 0.1}
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": model, "media_dir": str(media)})
+    sim.setup({**BASE, "world": _world(), "robot_model": model, "media_dir": str(media)})
     observations = sim.run_with_robot({"name": "slow", "steps": 10}, _Robot(model))
     sim.stop()
     assert observations[-1].values["media"][0]["duration_s"] == 1.0

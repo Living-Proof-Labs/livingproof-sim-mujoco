@@ -1,7 +1,7 @@
 # Use as a simulator
 
 This package implements the [livingproof-sim](https://github.com/Living-Proof-Labs/livingproof-sim)
-simulator contract (`livingproof-sim>=2.0.0`) and registers `mujoco` under the
+simulator contract (`livingproof-sim>=3.1.0`) and registers `mujoco` under the
 `livingproof.sims` entry-point group. A runner loads it by name and does not import
 this package:
 
@@ -22,6 +22,13 @@ open-loop path and calls no robot.
 `setup(config)` reads the contract keys `world` and `robot_model`, and the optional
 `media_dir` (see [Screencast](#screencast)).
 
+Before it builds anything, `setup` checks the config with livingproof-sim's
+`validate_setup`: `trial`, `world` and `robot` are required (`robot` may be `null`), an
+unknown key is refused, and `robot_model`, when given, must have every key of
+livingproof-robot's robot model schema and no other. A failure raises livingproof-sim's
+`ContractValidationError` (a `ValueError`) whose `key` is the dotted path, for example
+`robot_model.keyframe`, and leaves the simulator as it was.
+
 `world` is the caller's world spec. This package does not fetch or substitute a world.
 The value is a mapping:
 
@@ -35,7 +42,8 @@ The spec is built with the declared MuJoCo realization. A spec that realization 
 not support is refused before a model is compiled.
 
 `robot_model` is the contract's model description: `format` (`mjcf`), `path`, `sha256`,
-`base_body`, optional `keyframe`, `actuators`, `sensors`, and `control_dt_s`. The file
+`base_body`, `keyframe` (a name, or `null` for the model's default state), `actuators`,
+`sensors`, and `control_dt_s`, all required. The file
 bytes must match `sha256`. This package does not know robot makers. The model is MJCF
 XML. A binary MJB model is refused, because the installed MuJoCo cannot turn an MJB
 back into a spec to attach to the realized world.
@@ -56,6 +64,15 @@ a copy of the previous observation's `values`. `command` is a copy of `trial["co
 or `{}` when the trial has none. The returned actuator targets apply to the next period.
 An empty mapping keeps the previous targets. The setup `robot_model` wins over
 `robot.model().to_config()`; the robot's own model is used only when setup had none.
+
+Both run methods check the trial with livingproof-sim's `validate_trial` before the first
+step: an unknown key, a negative `steps` or a `command` that is not a mapping raises
+`ContractValidationError` and no `control` call is made.
+
+Every mapping `control` returns is checked with livingproof-sim's `validate_targets` against
+the model's `actuators` before it is applied: a name the model does not have, a value that
+is not a number, a non-finite number or an integer too large for a float raises
+`ContractValidationError` whose `key` is the actuator name.
 
 Before `setup`, and after `stop`, both run methods raise `RuntimeError`.
 
@@ -117,7 +134,7 @@ periods run unless `control` raises, or a physics step reports a non-finite
 That failure is a `RuntimeError` naming the control period, the time and the
 warning. The loop does not continue from the state MuJoCo resets after that
 warning. A non-finite actuator target (`NaN` or infinity) is refused before it
-is applied.
+is applied (see [Run](#run)).
 
 `stop()` releases the model and data. Calling it again does nothing.
 

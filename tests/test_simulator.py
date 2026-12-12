@@ -22,6 +22,7 @@ import yaml
 from world_fixtures import spec
 
 from livingproof_sim import (
+    ContractValidationError,
     ControlledSimulator,
     RunOutcome,
     Simulator,
@@ -73,6 +74,10 @@ FORBIDDEN_KEY_TERMS = (
 )
 
 
+# livingproof-sim's setup schema requires trial, world and robot (#30).
+BASE = {"trial": "test-trial", "robot": None}
+
+
 def _world():
     document, digest = spec(OPEN)
     return {"spec": document, "sha256": digest}
@@ -90,6 +95,7 @@ def _model(path: Path, **overrides) -> dict:
         "path": str(path),
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "base_body": "base",
+        "keyframe": None,
         "actuators": ["lift-act"],
         "sensors": ["imu-gyro"],
         "control_dt_s": 0.02,
@@ -150,8 +156,9 @@ def test_livingproof_sim_dependency_is_a_floor_not_a_pin():
     )
     assert requirement.name == "livingproof-sim"
     assert not any(item.operator in ("==", "===") for item in requirement.specifier)
-    assert Version("1.5.1") not in requirement.specifier
-    assert Version("2.0.0") in requirement.specifier
+    # 3.1.0 is the first release with validate_targets, which _apply() calls.
+    assert Version("3.0.1") not in requirement.specifier
+    assert Version("3.1.0") in requirement.specifier
     assert Version("9.0.0") in requirement.specifier
     lock = tomllib.loads((ROOT / "uv.lock").read_text())
     package = next(item for item in lock["package"] if item["name"] == "livingproof-sim-mujoco")
@@ -176,7 +183,7 @@ def test_unsupported_spec_is_refused_and_not_substituted():
     world["spec"]["id"] = "hallway-other"
     sim = MujocoSimulator()
     with pytest.raises(realization.Unsupported, match="hallway-other"):
-        sim.setup({"world": world})
+        sim.setup({**BASE, "world": world})
     with pytest.raises(RuntimeError, match="setup"):
         sim.run({})
 
@@ -184,10 +191,12 @@ def test_unsupported_spec_is_refused_and_not_substituted():
 def test_id_and_version_alone_are_refused():
     sim = MujocoSimulator()
     with pytest.raises(ValueError, match="does not fetch or substitute"):
-        sim.setup({"world": {"id": "hallway-open", "version": "0.1.0"}})
+        sim.setup({**BASE, "world": {"id": "hallway-open", "version": "0.1.0"}})
     document, _digest = spec(OPEN)
-    with pytest.raises(ValueError, match="sha256"):
-        sim.setup({"world": document})
+    with pytest.raises(ContractValidationError) as raised:
+        sim.setup({**BASE, "world": document})
+    assert raised.value.key.startswith("world.")
+    assert raised.value.unknown is True
 
 
 def test_named_identity_must_match_the_spec():
@@ -195,12 +204,12 @@ def test_named_identity_must_match_the_spec():
     world["id"] = "hallway-corner"
     world["version"] = "0.1.0"
     with pytest.raises(realization.Mismatch, match="MISMATCH"):
-        MujocoSimulator().setup({"world": world})
+        MujocoSimulator().setup({**BASE, "world": world})
 
 
 def test_run_without_a_robot_drops_the_probe_for_the_default_period_count():
     sim = MujocoSimulator()
-    sim.setup({"world": _world()})
+    sim.setup({**BASE, "world": _world()})
     observations = sim.run({})
     assert len(observations) == DEFAULT_LOOP_STEPS + 1
     assert [item.step for item in observations] == list(range(DEFAULT_LOOP_STEPS + 1))
@@ -216,7 +225,7 @@ def test_run_without_a_robot_drops_the_probe_for_the_default_period_count():
 
 def test_probe_contacts_the_floor_without_ending_early():
     sim = MujocoSimulator()
-    sim.setup({"world": _world()})
+    sim.setup({**BASE, "world": _world()})
     observations = sim.run({"steps": 25})
     assert len(observations) == 26
     contacts = [item for obs in observations for item in obs.values["contacts"]]
@@ -229,18 +238,18 @@ def test_probe_contacts_the_floor_without_ending_early():
 
 def test_same_spec_twice_is_byte_identical():
     sim = MujocoSimulator()
-    sim.setup({"world": _world()})
+    sim.setup({**BASE, "world": _world()})
     first = _dump(sim.run({"steps": 25}))
     second = _dump(sim.run({"steps": 25}))
     other = MujocoSimulator()
-    other.setup({"world": _world()})
+    other.setup({**BASE, "world": _world()})
     third = _dump(other.run({"steps": 25}))
     assert first == second == third
 
 
 def test_observation_keys_have_no_scenario_terms():
     sim = MujocoSimulator()
-    sim.setup({"world": _world()})
+    sim.setup({**BASE, "world": _world()})
     observations = sim.run({"steps": 25})
     keys: list[str] = []
     for item in observations:
@@ -255,32 +264,86 @@ def test_robot_sha256_must_match_the_file(tmp_path):
     path = _file(tmp_path)
     model = _model(path, sha256="0" * 64)
     with pytest.raises(ValueError, match="sha256"):
-        MujocoSimulator().setup({"world": _world(), "robot_model": model})
+        MujocoSimulator().setup({**BASE, "world": _world(), "robot_model": model})
 
 
 def test_mjb_format_is_refused(tmp_path):
     path = _file(tmp_path)
     model = _model(path, format="mjb")
     with pytest.raises(ValueError, match="mjcf"):
-        MujocoSimulator().setup({"world": _world(), "robot_model": model})
+        MujocoSimulator().setup({**BASE, "world": _world(), "robot_model": model})
 
 
 def test_bad_control_dt_does_not_leave_the_simulator_ready(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
     with pytest.raises(ValueError, match="control_dt_s"):
-        sim.setup({"world": _world(), "robot_model": _model(path, control_dt_s=True)})
+        sim.setup({**BASE, "world": _world(), "robot_model": _model(path, control_dt_s=True)})
     with pytest.raises(ValueError, match="control_dt_s"):
-        sim.setup({"world": _world(), "robot_model": _model(path, control_dt_s=0)})
+        sim.setup({**BASE, "world": _world(), "robot_model": _model(path, control_dt_s=0)})
     with pytest.raises(RuntimeError, match="setup"):
         sim.run({})
     with pytest.raises(ValueError, match="multiple"):
-        sim.setup({"world": _world(), "robot_model": _model(path, control_dt_s=0.025)})
+        sim.setup({**BASE, "world": _world(), "robot_model": _model(path, control_dt_s=0.025)})
 
 
 def test_non_mapping_robot_model_is_rejected():
-    with pytest.raises(TypeError, match="robot_model"):
-        MujocoSimulator().setup({"world": _world(), "robot_model": ["not", "a", "mapping"]})
+    with pytest.raises(ContractValidationError) as raised:
+        MujocoSimulator().setup({**BASE, "world": _world(), "robot_model": ["not", "a", "mapping"]})
+    assert raised.value.key == "robot_model"
+
+
+def test_an_unknown_setup_key_is_refused_before_anything_is_built():
+    sim = MujocoSimulator()
+    with pytest.raises(ContractValidationError) as raised:
+        sim.setup({**BASE, "world": _world(), "colour": "red"})
+    assert raised.value.key == "colour"
+    assert raised.value.unknown is True
+    with pytest.raises(RuntimeError, match="setup"):
+        sim.run({})
+
+
+@pytest.mark.parametrize("missing", ["trial", "world", "robot"])
+def test_setup_requires_trial_world_and_robot(missing):
+    config = {**BASE, "world": _world()}
+    del config[missing]
+    with pytest.raises(ContractValidationError) as raised:
+        MujocoSimulator().setup(config)
+    assert raised.value.key == missing
+
+
+@pytest.mark.parametrize("missing", ["keyframe", "actuators", "sensors", "control_dt_s", "format"])
+def test_a_partial_robot_model_is_refused(tmp_path, missing):
+    model = _model(_file(tmp_path))
+    del model[missing]
+    sim = MujocoSimulator()
+    with pytest.raises(ContractValidationError) as raised:
+        sim.setup({**BASE, "world": _world(), "robot_model": model})
+    assert raised.value.key == f"robot_model.{missing}"
+    with pytest.raises(RuntimeError, match="setup"):
+        sim.run({})
+
+
+def test_an_unknown_robot_model_key_is_refused(tmp_path):
+    model = _model(_file(tmp_path), colour="red")
+    with pytest.raises(ContractValidationError) as raised:
+        MujocoSimulator().setup({**BASE, "world": _world(), "robot_model": model})
+    assert raised.value.key == "robot_model.colour"
+    assert raised.value.unknown is True
+
+
+def test_an_unknown_trial_key_is_refused_before_a_step_or_control_call(tmp_path):
+    path = _file(tmp_path)
+    sim = MujocoSimulator()
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
+    with pytest.raises(ContractValidationError) as raised:
+        sim.run({"stepz": 3})
+    assert (raised.value.key, raised.value.unknown) == ("stepz", True)
+    robot = _Robot(_model(path))
+    with pytest.raises(ContractValidationError) as raised:
+        sim.run_with_robot({"steps": 1, "cmd": {}}, robot)
+    assert (raised.value.key, raised.value.unknown) == ("cmd", True)
+    assert robot.calls == []
 
 
 def test_attaching_a_robot_does_not_surface_the_empty_prefix_notice(tmp_path):
@@ -290,7 +353,7 @@ def test_attaching_a_robot_does_not_surface_the_empty_prefix_notice(tmp_path):
     sim = MujocoSimulator()
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
-        sim.setup({"world": _world(), "robot_model": _model(path)})
+        sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
 
 
 def test_generic_robot_model_sensors_and_targets(tmp_path):
@@ -302,7 +365,7 @@ def test_generic_robot_model_sensors_and_targets(tmp_path):
     path = _file(tmp_path)
     described = _model(path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": described})
+    sim.setup({**BASE, "world": _world(), "robot_model": described})
     robot = _Robot(described, targets=[{"lift-act": 40.0}])
     observations = sim.run_with_robot({"steps": 5, "command": {"velocity": [0.5]}}, robot)
     assert observations[0].values["base_pose"]["position"] == pytest.approx([-1.5, 0.25, 0.2])
@@ -318,7 +381,7 @@ def test_generic_robot_model_sensors_and_targets(tmp_path):
 def test_hallway_open_with_a_test_model(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
     robot = _Robot(_model(path))
     observations = sim.run_with_robot({"steps": 2, "command": {"velocity": [0.5]}}, robot)
     assert [item.time_s for item in observations] == [0.0, 0.02, 0.04]
@@ -336,7 +399,7 @@ def test_hallway_open_with_a_test_model(tmp_path):
 def test_control_is_called_once_per_period_and_cannot_mutate_sensors(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
 
     class _Mutating(_Robot):
         def __init__(self, model):
@@ -359,7 +422,7 @@ def test_control_is_called_once_per_period_and_cannot_mutate_sensors(tmp_path):
 def test_targets_apply_on_the_next_period(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
     robot = _Robot(_model(path), targets=[{"lift-act": 40.0}])
     observations = sim.run_with_robot({"steps": 5}, robot)
     assert (
@@ -374,7 +437,7 @@ def test_empty_targets_keep_the_previous_targets(tmp_path):
 
     def _height(targets):
         sim = MujocoSimulator()
-        sim.setup({"world": _world(), "robot_model": model})
+        sim.setup({**BASE, "world": _world(), "robot_model": model})
         observations = sim.run_with_robot({"steps": 2}, _Robot(model, targets=targets))
         return observations[-1].values["base_pose"]["position"][2]
 
@@ -388,11 +451,11 @@ def test_empty_targets_keep_the_previous_targets(tmp_path):
 def test_keyframe_sets_the_initial_pose(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path, keyframe="stand")})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path, keyframe="stand")})
     posed = sim.run_with_robot({"steps": 0}, _Robot(_model(path)))
     assert posed[0].values["base_pose"]["position"] == pytest.approx([-1.5, 0.25, 0.7])
     plain = MujocoSimulator()
-    plain.setup({"world": _world(), "robot_model": _model(path)})
+    plain.setup({**BASE, "world": _world(), "robot_model": _model(path)})
     resting = plain.run_with_robot({"steps": 0}, _Robot(_model(path)))
     assert resting[0].values["base_pose"]["position"] == pytest.approx([-1.5, 0.25, 0.2])
 
@@ -400,7 +463,7 @@ def test_keyframe_sets_the_initial_pose(tmp_path):
 def test_setup_robot_model_wins_over_the_robots_own_model(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path, control_dt_s=0.02)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path, control_dt_s=0.02)})
 
     class _Different(_Robot):
         def model(self):
@@ -413,7 +476,7 @@ def test_setup_robot_model_wins_over_the_robots_own_model(tmp_path):
 def test_run_with_robot_uses_the_robots_model_when_setup_omits_it(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world()})
+    sim.setup({**BASE, "world": _world()})
     robot = _Robot(_model(path, control_dt_s=0.04))
     observations = sim.run_with_robot({"steps": 1}, robot)
     assert observations[0].values["base_pose"]["position"] == pytest.approx([-1.5, 0.25, 0.2])
@@ -424,7 +487,7 @@ def test_run_with_robot_uses_the_robots_model_when_setup_omits_it(tmp_path):
 def test_stop_requested_propagates_unchanged(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
     request = StopRequest("hallway.stays-upright", tick=2)
     error = StopRequested(request)
 
@@ -447,7 +510,7 @@ def test_stop_requested_propagates_unchanged(tmp_path):
 def test_contact_does_not_end_the_trial(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
     robot = _Robot(_model(path), targets=[{}])
     steps = 20
     observations = sim.run_with_robot({"steps": steps}, robot)
@@ -461,7 +524,7 @@ def test_contact_does_not_end_the_trial(tmp_path):
 def test_unknown_and_non_numeric_targets_are_refused(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
 
     class _Bad(_Robot):
         def __init__(self, model, returned):
@@ -471,32 +534,39 @@ def test_unknown_and_non_numeric_targets_are_refused(tmp_path):
         def control(self, sensors, command):
             return self._returned
 
-    with pytest.raises(ValueError, match="no-such"):
+    with pytest.raises(ContractValidationError) as raised:
         sim.run_with_robot({"steps": 1}, _Bad(_model(path), {"no-such": 1.0}))
-    with pytest.raises(TypeError, match="lift-act"):
+    assert (raised.value.key, raised.value.unknown) == ("no-such", True)
+    with pytest.raises(ContractValidationError) as raised:
         sim.run_with_robot({"steps": 1}, _Bad(_model(path), {"lift-act": "1"}))
+    assert (raised.value.key, raised.value.unknown) == ("lift-act", False)
 
 
-@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize(
+    "bad",
+    [float("nan"), float("inf"), float("-inf"), 10**400],
+    ids=["nan", "inf", "-inf", "10**400"],
+)
 def test_non_finite_targets_are_refused(tmp_path, bad):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
 
     class _Fixed(_Robot):
         def control(self, sensors, command):
             self.calls.append((sensors, command))
             return {"lift-act": bad}
 
-    with pytest.raises(TypeError, match="lift-act") as caught:
+    with pytest.raises(ContractValidationError) as caught:
         sim.run_with_robot({"steps": 1}, _Fixed(_model(path)))
+    assert caught.value.key == "lift-act"
     assert not isinstance(caught.value, StopRequested)
 
 
 def test_an_unstable_target_is_an_execution_error(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
     robot = _Robot(_model(path), targets=[{"lift-act": 9e9}])
     with pytest.raises(RuntimeError, match="control period") as caught:
         sim.run_with_robot({"steps": 200}, robot)
@@ -518,7 +588,7 @@ def test_a_non_finite_state_is_instability_without_a_new_warning():
     from livingproof_sim_mujoco.simulator import _instability, _warning_counts
 
     sim = MujocoSimulator()
-    sim.setup({"world": _world()})
+    sim.setup({**BASE, "world": _world()})
     sim._data.qvel[0] = float("nan")
     detail = _instability(sim._data, _warning_counts(sim._data))
     assert detail is not None
@@ -527,12 +597,12 @@ def test_a_non_finite_state_is_instability_without_a_new_warning():
 
 def test_returned_run_time_never_decreases(tmp_path):
     sim = MujocoSimulator()
-    sim.setup({"world": _world()})
+    sim.setup({**BASE, "world": _world()})
     _assert_time_does_not_decrease(sim.run({"steps": 25}))
     path = _file(tmp_path)
     model = _model(path)
     armed = MujocoSimulator()
-    armed.setup({"world": _world(), "robot_model": model})
+    armed.setup({**BASE, "world": _world(), "robot_model": model})
     _assert_time_does_not_decrease(
         armed.run_with_robot({"steps": 10}, _Robot(model, targets=[{"lift-act": 1.0}]))
     )
@@ -553,12 +623,14 @@ def test_release_manual_does_not_offer_a_debian_12_install():
 def test_bad_steps_and_command_are_rejected(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
     robot = _Robot(_model(path))
-    with pytest.raises(ValueError, match="steps"):
+    with pytest.raises(ContractValidationError) as raised:
         sim.run_with_robot({"steps": -1}, robot)
-    with pytest.raises(TypeError, match="command"):
+    assert raised.value.key == "steps"
+    with pytest.raises(ContractValidationError) as raised:
         sim.run_with_robot({"steps": 1, "command": [1]}, robot)
+    assert raised.value.key == "command"
     assert robot.calls == []
 
 
@@ -568,13 +640,13 @@ def test_stop_is_idempotent_and_run_requires_setup(tmp_path):
         sim.run({})
     with pytest.raises(RuntimeError, match="before run_with_robot"):
         sim.run_with_robot({}, _Robot({}))
-    sim.setup({"world": _world()})
+    sim.setup({**BASE, "world": _world()})
     sim.stop()
     sim.stop()
     with pytest.raises(RuntimeError, match="before run"):
         sim.run({})
     path = _file(tmp_path)
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
     sim.stop()
     with pytest.raises(RuntimeError, match="before run_with_robot"):
         sim.run_with_robot({"steps": 1}, _Robot(_model(path)))
@@ -583,7 +655,7 @@ def test_stop_is_idempotent_and_run_requires_setup(tmp_path):
 def test_a_robot_without_control_is_rejected(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
-    sim.setup({"world": _world(), "robot_model": _model(path)})
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
 
     class _ModelOnly:
         def model(self):

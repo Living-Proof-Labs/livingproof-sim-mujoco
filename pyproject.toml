@@ -14,7 +14,7 @@ dependencies = [
     "mujoco>=3.17.0",
     "numpy>=2.4.6,<3",
     "livingproof-common>=1.0.78",
-    "livingproof-sim>=2.0.0",
+    "livingproof-sim>=3.1.0",
 ]
 
 [project.optional-dependencies]
