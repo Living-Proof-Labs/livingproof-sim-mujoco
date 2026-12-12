@@ -64,6 +64,8 @@ class MujocoSimulator:
         self._data: mujoco.MjData | None = None
         self._world: tuple[dict[str, Any], str, str, str] | None = None
         self._robot_model: dict[str, Any] | None = None
+        # True when setup's robot_model is installed. It then wins over every robot's own model.
+        self._setup_has_robot_model = False
         self._base_body = _PROBE_BODY
         self._world_geoms: frozenset[str] = frozenset()
         self._control_dt_s = DEFAULT_CONTROL_DT_S
@@ -89,6 +91,7 @@ class MujocoSimulator:
         media_dir = screencast.media_dir(config.get("media_dir"))
         self._world = (spec, world_id, world_version, digest)
         self._install(robot_model)
+        self._setup_has_robot_model = robot_model is not None
         self._media_dir = media_dir
 
     def run(self, trial: dict[str, Any]) -> list[SimulationObservation]:
@@ -101,21 +104,27 @@ class MujocoSimulator:
     ) -> list[SimulationObservation]:
         """Step the world, calling ``robot.control`` once per control period.
 
-        The setup ``robot_model`` wins. When setup had none, the robot's own
-        ``model().to_config()`` is spawned before the loop. Targets apply to
-        the next period. An empty mapping keeps the previous targets.
+        The setup ``robot_model`` wins. When setup had none, every call checks the
+        robot's own ``model().to_config()`` and spawns it before the loop unless
+        that same model is already installed, so a later call with a different robot
+        uses that robot's model. Targets apply to the next period. An empty mapping
+        keeps the previous targets.
         """
         self._require_ready("run_with_robot")
         if not isinstance(robot, RobotController):
             raise TypeError("robot must have model() and control(sensors, command).")
-        if self._robot_model is None:
+        if not self._setup_has_robot_model:
             try:
                 described = robot.model().to_config()
             except Exception as exc:
                 raise TypeError(
                     "robot.model().to_config() must return the robot_model mapping."
                 ) from exc
-            self._install(_robot_model(described))
+            own = _robot_model(described)
+            # Rebuild only when this robot's checked model differs from the installed one.
+            # A checked model pins the file by sha256, so equal mappings mean the same body.
+            if own != self._robot_model:
+                self._install(own)
         return self._execute(trial, robot)
 
     def stop(self) -> None:

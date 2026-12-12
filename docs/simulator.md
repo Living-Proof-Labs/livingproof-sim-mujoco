@@ -63,7 +63,9 @@ periods (the contract default is 3). Each period is an integer number of physics
 a copy of the previous observation's `values`. `command` is a copy of `trial["command"]`,
 or `{}` when the trial has none. The returned actuator targets apply to the next period.
 An empty mapping keeps the previous targets. The setup `robot_model` wins over
-`robot.model().to_config()`; the robot's own model is used only when setup had none.
+`robot.model().to_config()`. When setup had none, each `run_with_robot` call checks the
+robot's own model and installs it unless that same model is already installed, so a later
+call with a different robot runs that robot's model.
 
 Both run methods check the trial with livingproof-sim's `validate_trial` before the first
 step: an unknown key, a negative `steps` or a `command` that is not a mapping raises

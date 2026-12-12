@@ -484,6 +484,84 @@ def test_run_with_robot_uses_the_robots_model_when_setup_omits_it(tmp_path):
     assert len(robot.calls) == 1
 
 
+# A second body with other names: a push along x, an accelerometer and two geoms.
+OTHER_ROBOT_XML = """\
+<mujoco model="other-body">
+  <worldbody>
+    <body name="cart" pos="-1.5 0.25 0.2">
+      <joint name="push" type="slide" axis="1 0 0"/>
+      <geom name="cart-geom" type="box" size="0.05 0.05 0.05" mass="1"/>
+      <geom name="cart-mast" type="capsule" fromto="0 0 0 0 0 0.1" size="0.01" mass="0.1"/>
+      <site name="imu"/>
+    </body>
+  </worldbody>
+  <sensor>
+    <accelerometer name="imu-acc" site="imu"/>
+  </sensor>
+  <actuator>
+    <motor name="push-act" joint="push" gear="1"/>
+  </actuator>
+</mujoco>
+"""
+
+
+def _other_model(tmp_path: Path) -> dict:
+    path = tmp_path / "other.xml"
+    path.write_text(OTHER_ROBOT_XML)
+    return _model(path, base_body="cart", actuators=["push-act"], sensors=["imu-acc"])
+
+
+def test_a_later_run_with_a_different_robot_uses_that_robots_model(tmp_path):
+    first = _model(_file(tmp_path))
+    second = _other_model(tmp_path)
+    sim = MujocoSimulator()
+    sim.setup({**BASE, "world": _world()})
+    before = sim.run_with_robot({"steps": 1}, _Robot(first, targets=[{"lift-act": 1.0}]))
+    assert set(before[-1].values["sensors"]) == {"imu-gyro"}
+
+    observations = sim.run_with_robot({"steps": 2}, _Robot(second, targets=[{"push-act": 5.0}]))
+    assert set(observations[-1].values["sensors"]) == {"imu-acc"}
+    assert observations[-1].values["base_pose"]["position"][0] > -1.5
+    actuators = [sim._model.actuator(index).name for index in range(sim._model.nu)]
+    assert actuators == ["push-act"]
+    assert {"cart-geom", "cart-mast"} <= {sim._model.geom(i).name for i in range(sim._model.ngeom)}
+
+    # And back again: the first robot's model is installed once more.
+    again = sim.run_with_robot({"steps": 1}, _Robot(first))
+    assert set(again[-1].values["sensors"]) == {"imu-gyro"}
+
+
+def test_a_later_robots_own_model_is_checked(tmp_path):
+    sim = MujocoSimulator()
+    sim.setup({**BASE, "world": _world()})
+    sim.run_with_robot({"steps": 1}, _Robot(_model(_file(tmp_path))))
+    bad = {**_other_model(tmp_path), "sha256": "0" * 64}
+    robot = _Robot(bad)
+    with pytest.raises(ValueError):
+        sim.run_with_robot({"steps": 1}, robot)
+    assert robot.calls == []
+
+
+def test_the_same_robots_model_is_not_rebuilt_on_each_run(tmp_path):
+    model = _model(_file(tmp_path))
+    sim = MujocoSimulator()
+    sim.setup({**BASE, "world": _world()})
+    first = sim.run_with_robot({"steps": 2}, _Robot(model))
+    compiled = sim._model
+    second = sim.run_with_robot({"steps": 2}, _Robot(dict(model)))
+    assert sim._model is compiled
+    assert _dump(first) == _dump(second)
+
+
+def test_setup_robot_model_still_wins_on_a_later_run(tmp_path):
+    path = _file(tmp_path)
+    sim = MujocoSimulator()
+    sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
+    sim.run_with_robot({"steps": 1}, _Robot(_model(path)))
+    observations = sim.run_with_robot({"steps": 1}, _Robot(_other_model(tmp_path)))
+    assert set(observations[-1].values["sensors"]) == {"imu-gyro"}
+
+
 def test_stop_requested_propagates_unchanged(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
