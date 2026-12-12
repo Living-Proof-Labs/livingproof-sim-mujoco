@@ -28,17 +28,25 @@ STEM = "livingproof_sim_mujoco"
 REPOSITORY = "Living-Proof-Labs/livingproof-sim-mujoco"
 VERIFY_WORKFLOW = ".github/workflows/verify.yml"
 MAX_METADATA_BYTES = 1024 * 1024
+# Run-level statuses GitHub reports while a run still has jobs left. Between jobs (for example
+# while deploy-docs waits on its environment) a sender reads queued, waiting, pending or
+# requested rather than in_progress; the required jobs below decide, not the run status.
+UNFINISHED_RUN_STATUSES = frozenset({"requested", "queued", "pending", "waiting", "in_progress"})
+FINISHED_RUN_CONCLUSIONS = frozenset({"success", "failure"})
 
 
 def handoff_jobs_match(response, run):
     """Allow a still-running sender only after its exact required jobs succeeded."""
     jobs = response.get("jobs", [])
     expected = response.get("release_run_id")
+    status, conclusion = run.get("status"), run.get("conclusion")
     if (
         not isinstance(expected, int)
         or run.get("id") != expected
-        or (run.get("status"), run.get("conclusion"))
-        not in {("in_progress", None), ("completed", "success"), ("completed", "failure")}
+        or not (
+            (status in UNFINISHED_RUN_STATUSES and conclusion is None)
+            or (status == "completed" and conclusion in FINISHED_RUN_CONCLUSIONS)
+        )
         or type(response.get("release_run_attempt")) is not int
         or response["release_run_attempt"] < 1
         or run.get("run_attempt") != response["release_run_attempt"]

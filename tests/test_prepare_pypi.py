@@ -530,3 +530,40 @@ def test_cancelled_or_incomplete_sender_still_refuses(checkout, conclusion):
     proof["workflow_runs"][0].update(status="completed", conclusion=conclusion)
     with pytest.raises(ValueError):
         validate_verification_run(proof, revision)
+
+
+@pytest.mark.parametrize("status", ["requested", "queued", "pending", "waiting", "in_progress"])
+def test_sender_between_jobs_is_accepted_once_required_jobs_succeeded(checkout, status):
+    # Run 48978343640: the sender read as between jobs while deploy-docs waited to start.
+    from prepare_pypi import validate_verification_run
+
+    _, revision = checkout
+    proof = handoff(revision)
+    proof["workflow_runs"][0].update(status=status, conclusion=None)
+    validate_verification_run(proof, revision)
+
+
+@pytest.mark.parametrize("status", ["requested", "queued", "pending", "waiting", "in_progress"])
+def test_sender_between_jobs_still_needs_every_required_job_finished(checkout, status):
+    from prepare_pypi import validate_verification_run
+
+    _, revision = checkout
+    proof = handoff(revision)
+    proof["workflow_runs"][0].update(status=status, conclusion=None)
+    proof["jobs"][3].update(status="queued", conclusion=None)
+    with pytest.raises(ValueError):
+        validate_verification_run(proof, revision)
+
+
+@pytest.mark.parametrize(
+    "status,conclusion",
+    [("queued", "success"), ("waiting", "failure"), ("unknown", None), ("completed", None)],
+)
+def test_sender_status_and_conclusion_must_be_consistent(checkout, status, conclusion):
+    from prepare_pypi import validate_verification_run
+
+    _, revision = checkout
+    proof = handoff(revision)
+    proof["workflow_runs"][0].update(status=status, conclusion=conclusion)
+    with pytest.raises(ValueError):
+        validate_verification_run(proof, revision)
