@@ -14,7 +14,7 @@ import sys
 import pytest
 from world_fixtures import spec
 
-from livingproof_sim import StopRequest, StopRequested
+from livingproof_sim import StopRequest, StopRequested, validate_values
 from livingproof_sim_mujoco import screencast
 from livingproof_sim_mujoco.simulator import MujocoSimulator
 
@@ -129,6 +129,8 @@ def test_open_loop_screencast_is_a_playable_webm_referenced_with_its_sha256(tmp_
     observations = sim.run({"name": "probe-trial", "steps": 30})
     sim.stop()
     (reference,) = observations[-1].values["media"]
+    for observation in observations:  # the reference is valid livingproof-sim values
+        validate_values(observation.values)
     video = media / "probe-trial.webm"
     assert sorted(p.name for p in media.iterdir()) == ["probe-trial.webm"]
     assert reference == {

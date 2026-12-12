@@ -17,7 +17,7 @@ livingproof-sim-mujoco --version
 
 ## Use as a simulator
 
-The package implements the livingproof-sim contract (`livingproof-sim>=1.5.0`) and
+The package implements the livingproof-sim contract (`livingproof-sim>=2.0.0`) and
 registers `mujoco` under the `livingproof.sims` entry-point group.
 `load_sim("mujoco")` returns a `MujocoSimulator` with `setup`, `run`, `stop`, and
 `run_with_robot`. The caller passes the world spec; this package builds it through

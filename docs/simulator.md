@@ -1,7 +1,7 @@
 # Use as a simulator
 
 This package implements the [livingproof-sim](https://github.com/Living-Proof-Labs/livingproof-sim)
-simulator contract (`livingproof-sim>=1.5.0`) and registers `mujoco` under the
+simulator contract (`livingproof-sim>=2.0.0`) and registers `mujoco` under the
 `livingproof.sims` entry-point group. A runner loads it by name and does not import
 this package:
 
