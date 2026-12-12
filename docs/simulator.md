@@ -19,8 +19,10 @@ open-loop path and calls no robot.
 
 ## Setup
 
-`setup(config)` reads the contract keys `world` and `robot_model`, and the optional
-`media_dir` (see [Screencast](#screencast)).
+`setup(config)` requires the contract keys `trial`, `world` and `robot`, and accepts the
+optional `robot_model` and `media_dir` (see [Screencast](#screencast)). It builds from
+`world`, `robot_model` and `media_dir`. `trial` and `robot` are checked but not otherwise
+used.
 
 Before it builds anything, `setup` checks the config with livingproof-sim's
 `validate_setup`: `trial`, `world` and `robot` are required (`robot` may be `null`), an
@@ -28,6 +30,10 @@ unknown key is refused, and `robot_model`, when given, must have every key of
 livingproof-robot's robot model schema and no other. A failure raises livingproof-sim's
 `ContractValidationError` (a `ValueError`) whose `key` is the dotted path, for example
 `robot_model.keyframe`, and leaves the simulator as it was.
+
+A config that passes that check but fails this package's own checks, for example an
+actuator name that is not in the MJCF, raises before anything is stored. The world, model
+and robot model from the previous successful setup stay in place.
 
 `world` is the caller's world spec. This package does not fetch or substitute a world.
 The value is a mapping:
@@ -66,6 +72,13 @@ An empty mapping keeps the previous targets. The setup `robot_model` wins over
 `robot.model().to_config()`. When setup had none, each `run_with_robot` call checks the
 robot's own model and installs it unless that same model is already installed, so a later
 call with a different robot runs that robot's model.
+That model gets the same livingproof-sim robot model schema check as setup's
+`robot_model`: a missing or unknown key raises `ContractValidationError` with the same
+`key` (for example `robot_model.keyframe`) before anything is spawned or `control` is
+called. If `to_config()` returns something other than a mapping (for example a list, a
+string or `None`), `run_with_robot` raises `ContractValidationError` with `key`
+`robot_model`, also before anything is spawned. If `model()` or `to_config()` itself
+raises, the error is wrapped in a `TypeError` (the original is its `__cause__`).
 
 Both run methods check the trial with livingproof-sim's `validate_trial` before the first
 step: an unknown key, a negative `steps` or a `command` that is not a mapping raises
