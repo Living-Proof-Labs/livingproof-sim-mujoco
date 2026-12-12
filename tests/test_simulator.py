@@ -484,6 +484,63 @@ def test_run_with_robot_uses_the_robots_model_when_setup_omits_it(tmp_path):
     assert len(robot.calls) == 1
 
 
+@pytest.mark.parametrize(
+    ("change", "key", "unknown"),
+    [("drop-keyframe", "robot_model.keyframe", False), ("add-colour", "robot_model.colour", True)],
+)
+def test_the_robots_own_model_is_checked_like_setups_robot_model(tmp_path, change, key, unknown):
+    # Vera's N1 on #399: with no setup robot_model, robot.model().to_config() was spawned
+    # without livingproof-sim's robot model schema check.
+    model = _model(_file(tmp_path))
+    if change == "drop-keyframe":
+        del model["keyframe"]
+    else:
+        model["colour"] = "red"
+    sim = MujocoSimulator()
+    sim.setup({**BASE, "world": _world()})
+    probe = _dump(sim.run({"steps": 2}))
+    robot = _Robot(model)
+    with pytest.raises(ContractValidationError) as raised:
+        sim.run_with_robot({"steps": 1}, robot)
+    assert raised.value.key == key
+    assert raised.value.unknown is unknown
+    assert robot.calls == []
+    # Nothing was spawned: the probe world from setup is still the one that runs.
+    assert _dump(sim.run({"steps": 2})) == probe
+
+
+def test_a_setup_refused_by_a_later_package_check_leaves_the_earlier_setup(tmp_path):
+    # Vera's N3 on #399: a config that passes validate_setup but fails this package's own
+    # checks (an actuator the MJCF lacks) used to replace the stored world anyway.
+    path = _file(tmp_path)
+    sim = MujocoSimulator()
+    sim.setup({**BASE, "world": _world()})
+    world_before = copy.deepcopy(sim._world)
+    model_before = sim._model
+    geoms_before = sim._model.ngeom
+    probe = _dump(sim.run({"steps": 2}))
+    document, digest = spec("hallway-corner/0.2.0/world.json")
+    other_world = {"spec": document, "sha256": digest}
+    with pytest.raises(ValueError, match="actuator") as raised:
+        sim.setup(
+            {**BASE, "world": other_world, "robot_model": _model(path, actuators=["wing-act"])}
+        )
+    assert not isinstance(raised.value, ContractValidationError)
+    assert sim._world == world_before
+    assert sim._model is model_before
+    assert sim._model.ngeom == geoms_before
+    assert sim._robot_model is None
+    assert _dump(sim.run({"steps": 2})) == probe
+    # A later install from the stored world (the robot's own model) builds the earlier world.
+    # The test robot sees the same observations in both hallways (Vera's N1 on #400), so the
+    # geom count is what tells them apart: hallway-corner has more geoms than hallway-open.
+    fresh = MujocoSimulator()
+    fresh.setup({**BASE, "world": _world()})
+    expected = _dump(fresh.run_with_robot({"steps": 2}, _Robot(_model(path))))
+    assert _dump(sim.run_with_robot({"steps": 2}, _Robot(_model(path)))) == expected
+    assert sim._model.ngeom == fresh._model.ngeom
+
+
 def test_stop_requested_propagates_unchanged(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
