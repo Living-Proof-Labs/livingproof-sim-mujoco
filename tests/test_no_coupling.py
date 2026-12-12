@@ -48,6 +48,10 @@ FORBIDDEN_IMPORT_PATTERNS = (
     "imageio_ffmpeg",
 )
 
+# PyAV is allowed only through the "media" extra and only in these modules (#395).
+MEDIA_EXTRA = ("av",)
+AV_IMPORTERS = ("src/livingproof_sim_mujoco/screencast.py", "tests/test_screencast.py")
+
 FORBIDDEN_TEXT = (
     "capability-verifier",
     "capability verifier",
@@ -136,7 +140,11 @@ def test_pyproject_has_no_forbidden_dependencies_groups_or_extras():
     sources = data.get("tool", {}).get("uv", {}).get("sources", {})
 
     forbidden_keys = {"robots", "torch", "media"}
-    assert not (forbidden_keys & set(optional)), f"Forbidden extras: {set(optional)}"
+    # One exception (#395): a "media" extra holding only PyAV for the optional screencast.
+    extras = set(optional)
+    if {Requirement(item).name for item in optional.get("media", ())} == set(MEDIA_EXTRA):
+        extras.discard("media")
+    assert not (forbidden_keys & extras), f"Forbidden extras: {set(optional)}"
     assert not (forbidden_keys & set(groups)), f"Forbidden groups: {set(groups)}"
 
     def _req_names(items: list) -> list[str]:
@@ -175,3 +183,27 @@ def test_no_forbidden_coupled_strings_in_repo_files():
         if found:
             hits[path.relative_to(ROOT).as_posix()] = found
     assert hits == {}, f"Forbidden coupled references found: {hits}"
+
+
+def test_pyav_comes_only_from_the_media_extra():
+    data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    project = data.get("project", {})
+    places = {"dependencies": project.get("dependencies", [])}
+    places.update({f"extra {k}": v for k, v in project.get("optional-dependencies", {}).items()})
+    places.update({f"group {k}": v for k, v in data.get("dependency-groups", {}).items()})
+    holders = sorted(
+        where
+        for where, items in places.items()
+        if any(isinstance(i, str) and _norm(Requirement(i).name) == "av" for i in items)
+    )
+    assert holders == ["extra media"]
+
+
+def test_pyav_is_imported_only_by_the_screencast():
+    importers = []
+    for folder in (ROOT / "src", ROOT / "tools", ROOT / "tests"):
+        for path in sorted(folder.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            if "av" in _imported_roots(tree):
+                importers.append(path.relative_to(ROOT).as_posix())
+    assert sorted(importers) == sorted(AV_IMPORTERS)

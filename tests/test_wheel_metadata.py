@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Built wheel metadata and contents: requirements, no extras, and no vendored world files."""
+"""Built wheel metadata and contents: requirements, the media extra, and no vendored world files."""
 
 import email
 import os
@@ -49,9 +49,16 @@ def test_wheel_has_no_world_or_release_file_and_ships_the_realizations(wheel):
     assert "livingproof_sim_mujoco/realizations/hallway-open-0.1.0.mujoco.json" in names
 
 
-def test_python_support_and_no_optional_extras(metadata):
+def test_python_support_and_only_the_media_extra(metadata):
+    """The one extra is "media", and it adds only PyAV for the optional screencast (#395)."""
     assert metadata["Requires-Python"] == ">=3.12"
-    assert metadata.get_all("Provides-Extra") is None
+    assert metadata.get_all("Provides-Extra") == ["media"]
+    extra_only = [
+        Requirement(r) for r in metadata.get_all("Requires-Dist") if "extra" in r.split(";", 1)[-1]
+    ]
+    assert [r.name for r in extra_only] == ["av"]
+    assert extra_only[0].marker.evaluate({"extra": "media"})
+    assert not extra_only[0].marker.evaluate({"extra": ""})
 
 
 def test_built_wheel_requires_a_numpy_range_robot_repos_can_resolve(metadata):
