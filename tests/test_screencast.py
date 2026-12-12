@@ -15,6 +15,7 @@ import pytest
 from world_fixtures import spec
 
 from livingproof_sim import StopRequest, StopRequested
+from livingproof_sim_mujoco import screencast
 from livingproof_sim_mujoco.simulator import MujocoSimulator
 
 OPEN = "hallway-open/0.1.0/world.json"
@@ -183,16 +184,35 @@ def test_media_dir_must_be_an_existing_directory(tmp_path, bad):
         MujocoSimulator().setup({"world": _world(), "media_dir": value})
 
 
-@pytest.mark.parametrize("name", ["../escape", "a/b", ".hidden", ""])
-def test_a_trial_name_that_is_not_a_file_name_is_refused(tmp_path, name):
+@pytest.mark.parametrize(
+    "name", ["walk hallway", "walk+hallway", "_walk", "../escape", "a/b", ".hidden", ""]
+)
+def test_any_trial_name_records_a_video_under_a_safe_file_name(tmp_path, name):
     media = tmp_path / "media"
     media.mkdir()
     sim = MujocoSimulator()
     sim.setup({"world": _world(), "media_dir": str(media)})
-    with pytest.raises(ValueError, match="cannot name a media file"):
-        sim.run({"name": name, "steps": 1})
-    assert list(media.iterdir()) == []
+    observations = sim.run({"name": name, "steps": 1})
+    expected = screencast.file_name({"name": name})
+    assert [p.name for p in media.iterdir()] == [expected]
+    assert observations[-1].values["media"][0]["path"] == expected
     assert not (tmp_path / "escape.webm").exists()
+
+
+def test_safe_names_keep_their_file_name_and_others_get_a_cleaned_stem_and_hash():
+    assert screencast.file_name({"name": "walk-hallway"}) == "walk-hallway.webm"
+    assert screencast.file_name({"name": "WalkHallway.v2"}) == "WalkHallway.v2.webm"
+    assert screencast.file_name({}) == "trial.webm"
+    names = ["walk hallway", "walk+hallway", "walk  hallway", "walk/hallway"]
+    files = [screencast.file_name({"name": n}) for n in names]
+    for name, file in zip(names, files, strict=True):
+        digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
+        assert file == f"walk-hallway-{digest}.webm"
+    assert len(set(files)) == len(names)
+    assert screencast.file_name({"name": "_walk"}).startswith("walk-")
+    assert screencast.file_name({"name": "../.."}).startswith("trial-")
+    long = screencast.file_name({"name": "x y" * 200})
+    assert len(long) <= 100 + len("-12345678.webm")
 
 
 def test_without_media_dir_pyav_is_not_needed(tmp_path, monkeypatch):

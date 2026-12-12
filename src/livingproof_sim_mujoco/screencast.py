@@ -31,6 +31,8 @@ _ENCODER = "libvpx-vp9"
 _ENCODER_OPTIONS = {"deadline": "realtime", "cpu-used": "8", "row-mt": "1", "crf": "34", "b": "0"}
 _TIME_BASE = Fraction(1, 1000)
 _SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+_UNSAFE_RUN = re.compile(r"[^A-Za-z0-9._-]+")
+_STEM_CHARS = 100
 MISSING_ENCODER = (
     "trial media was requested (setup config 'media_dir') but PyAV is not installed. "
     "Install livingproof-sim-mujoco[media] to record the screencast, or turn media off "
@@ -61,14 +63,20 @@ def media_dir(raw: Any) -> Path | None:
 
 
 def file_name(trial: Any) -> str:
-    """``<trial name>.webm``. The name must be a plain file name, never a path."""
-    name = trial.get("name", "trial")
-    if not isinstance(name, str) or not _SAFE_NAME.fullmatch(name):
-        raise ValueError(
-            f"trial 'name' {name!r} cannot name a media file: use letters, digits, '.', '_' "
-            "or '-', starting with a letter or digit."
-        )
-    return f"{name}.webm"
+    """A plain file name in ``media_dir`` for the trial's screencast, never a path.
+
+    A name that is already a safe file name gives ``<name>.webm``. Any other name is never
+    refused: each run of unsafe characters becomes ``-``, leading and trailing ``.``, ``_`` and
+    ``-`` are dropped, and the first 8 hex digits of the name's SHA-256 are appended, so
+    ``walk hallway`` gives ``walk-hallway-<hash>.webm`` and two names that clean up the same
+    still get different files.
+    """
+    name = str(trial.get("name", "trial"))
+    if _SAFE_NAME.fullmatch(name):
+        return f"{name}.webm"
+    stem = _UNSAFE_RUN.sub("-", name)[:_STEM_CHARS].strip("._-") or "trial"
+    digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
+    return f"{stem}-{digest}.webm"
 
 
 class Screencast:

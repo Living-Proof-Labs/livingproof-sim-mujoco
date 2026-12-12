@@ -67,9 +67,11 @@ screencast of the trial into that directory. livingproof-verifier passes one by 
 nothing is rendered or written.
 
 - The file is `<media_dir>/<trial name>.webm`: WebM with VP9 video, 640×480, which
-  browsers play inline. The trial `name` must be a plain file name (letters, digits,
-  `.`, `_` and `-`, starting with a letter or digit), or the run is refused before it
-  steps. Without a `name` the file is `trial.webm`.
+  browsers play inline. Without a `name` the file is `trial.webm`. A trial name is never
+  refused: a name that is not a plain file name (letters, digits, `.`, `_` and `-`,
+  starting with a letter or digit) is cleaned up, with each run of other characters
+  becoming `-`, and the first 8 hex digits of the name's SHA-256 are appended, so
+  `walk hallway` gives `walk-hallway-<hash>.webm`. The file is always inside `media_dir`.
 - Frames are taken at most 25 times per simulation second, at the end of a control
   period, and each is stamped with its simulation time, so the video plays at
   simulation speed. A tracking camera follows `base_body` (or the probe).
