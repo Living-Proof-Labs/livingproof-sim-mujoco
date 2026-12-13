@@ -114,8 +114,10 @@ nothing is rendered or written.
   "sha256", "bytes", "width", "height", "frames", "duration_s"}`. `path` is relative to
   `media_dir`, and `sha256` is the digest of the finished file. The verifier records
   the observations in the run evidence, so a report can find and check the video there.
-- When a trial ends early (a `StopRequested` or an error), the frames recorded so far
-  are kept in the file, but no observation is returned to carry the reference.
+- When the runner ends a trial early with `EndTrial`, the video is finished the same way
+  and its reference goes on the last observation returned, the one the ending call received.
+- When a trial fails with an error, the frames recorded so far are kept in the file, but
+  no observation is returned to carry the reference.
 
 Encoding needs PyAV, which is in the optional `media` extra:
 `pip install "livingproof-sim-mujoco[media]"`. If `media_dir` is set and PyAV is not
@@ -138,11 +140,12 @@ Each result is a `SimulationObservation` with `step`, `time_s`, and `values`:
 The keys carry no hallway, route, or grading terms. A contact's geom name may still be
 a name from the world spec, such as a wall.
 
-## Stop
+## Ending a trial early
 
-Stopping early is the evaluator's decision, carried by `StopRequested` from
-`robot.control`. The simulator lets that exception propagate unchanged and makes no
-further `control` calls. It never raises `StopRequested`. It does not end a trial
+Ending a trial early is the runner's decision, carried by `EndTrial` from
+`robot.control` (livingproof-sim's "Ending a trial early"). The simulator makes no further
+`control` calls, finishes the screencast and returns the observations recorded so far: step 0
+up to the one the ending call received. It never raises `EndTrial`. It does not end a trial
 because of a contact, a place, a fall, or any other scenario condition. The planned
 periods run unless `control` raises, or a physics step reports a non-finite
 `qpos`, `qvel` or `qacc`, or MuJoCo increments `BADQPOS`, `BADQVEL` or `BADQACC`.

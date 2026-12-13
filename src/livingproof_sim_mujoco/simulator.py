@@ -19,7 +19,7 @@ from typing import Any
 
 import mujoco
 
-from livingproof_sim import validate_setup, validate_targets, validate_trial
+from livingproof_sim import EndTrial, validate_setup, validate_targets, validate_trial
 from livingproof_sim.contract import (
     DEFAULT_CONTROL_DT_S,
     DEFAULT_LOOP_STEPS,
@@ -52,10 +52,11 @@ class MujocoSimulator:
 
     ``setup`` compiles the caller's world. With no ``robot_model`` the world
     includes the realization's probe sphere, and ``run`` steps that probe.
-    ``run_with_robot`` calls ``robot.control`` once per control period. A
-    ``StopRequested`` from that call propagates unchanged. This class never
-    raises ``StopRequested`` and never ends a trial because of a contact, a
-    place, or any other scenario condition.
+    ``run_with_robot`` calls ``robot.control`` once per control period. When that
+    call raises ``EndTrial`` (the runner ending the trial), the loop stops, the
+    screencast is finished and the observations up to the ending call are returned.
+    This class never raises ``EndTrial`` and never ends a trial because of a contact,
+    a place, or any other scenario condition.
     """
 
     def __init__(self) -> None:
@@ -232,7 +233,11 @@ class MujocoSimulator:
         for tick in range(1, steps + 1):
             if robot is not None:
                 sensors = copy.deepcopy(observations[-1].values)
-                returned = robot.control(sensors, copy.deepcopy(command)) or {}
+                try:
+                    returned = robot.control(sensors, copy.deepcopy(command)) or {}
+                except EndTrial:
+                    # The runner ended the trial on this tick: keep the recording so far.
+                    return observations
                 self._apply(returned)
             for _ in range(self._period_steps):
                 before = _warning_counts(self._data)
