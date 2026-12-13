@@ -26,8 +26,8 @@ from livingproof_sim import (
     ControlledSimulator,
     RunOutcome,
     Simulator,
-    StopRequest,
-    StopRequested,
+    EndRequest,
+    EndTrial,
     classify_run,
 )
 from livingproof_sim.contract import DEFAULT_LOOP_STEPS
@@ -156,9 +156,9 @@ def test_livingproof_sim_dependency_is_a_floor_not_a_pin():
     )
     assert requirement.name == "livingproof-sim"
     assert not any(item.operator in ("==", "===") for item in requirement.specifier)
-    # 3.1.0 is the first release with validate_targets, which _apply() calls.
-    assert Version("3.0.1") not in requirement.specifier
-    assert Version("3.1.0") in requirement.specifier
+    # 5.0.0 is the first release with EndTrial, which _loop() catches.
+    assert Version("4.0.0") not in requirement.specifier
+    assert Version("5.0.0") in requirement.specifier
     assert Version("9.0.0") in requirement.specifier
     lock = tomllib.loads((ROOT / "uv.lock").read_text())
     package = next(item for item in lock["package"] if item["name"] == "livingproof-sim-mujoco")
@@ -619,27 +619,28 @@ def test_setup_robot_model_still_wins_on_a_later_run(tmp_path):
     assert set(observations[-1].values["sensors"]) == {"imu-gyro"}
 
 
-def test_stop_requested_propagates_unchanged(tmp_path):
+def test_an_end_returns_the_observations_up_to_the_ending_call(tmp_path):
     path = _file(tmp_path)
     sim = MujocoSimulator()
     sim.setup({**BASE, "world": _world(), "robot_model": _model(path)})
-    request = StopRequest("hallway.stays-upright", tick=2)
-    error = StopRequested(request)
+    request = EndRequest("left-world", tick=2)
 
-    class _Stopping(_Robot):
+    class _Ending(_Robot):
         def control(self, sensors, command):
             self.calls.append((sensors, command))
             if len(self.calls) == 2:
-                raise error
+                raise EndTrial(request)
             return {}
 
-    robot = _Stopping(_model(path))
-    with pytest.raises(StopRequested) as caught:
-        sim.run_with_robot({"steps": 5}, robot)
-    assert caught.value is error
+    robot = _Ending(_model(path))
+    observations = sim.run_with_robot({"steps": 5}, robot)
     assert len(robot.calls) == 2
-    result = classify_run(planned_steps=5, control_calls=2, requested=request, raised=caught.value)
-    assert result.outcome is RunOutcome.MISSION_FAILURE
+    assert [o.step for o in observations] == [0, 1]
+    assert observations[-1].values == robot.calls[-1][0]
+    result = classify_run(
+        planned_steps=5, control_calls=2, ended=request, observations=len(observations)
+    )
+    assert result.outcome is RunOutcome.ENDED_EARLY
 
 
 def test_contact_does_not_end_the_trial(tmp_path):
@@ -652,7 +653,7 @@ def test_contact_does_not_end_the_trial(tmp_path):
     assert len(robot.calls) == steps
     contacts = [item for obs in observations for item in obs.values["contacts"]]
     assert any("floor" in (item["geom_a"], item["geom_b"]) for item in contacts)
-    result = classify_run(planned_steps=steps, control_calls=steps, requested=None, raised=None)
+    result = classify_run(planned_steps=steps, control_calls=steps, raised=None)
     assert result.outcome is RunOutcome.COMPLETED
 
 
@@ -695,7 +696,7 @@ def test_non_finite_targets_are_refused(tmp_path, bad):
     with pytest.raises(ContractValidationError) as caught:
         sim.run_with_robot({"steps": 1}, _Fixed(_model(path)))
     assert caught.value.key == "lift-act"
-    assert not isinstance(caught.value, StopRequested)
+    assert not isinstance(caught.value, EndTrial)
 
 
 def test_an_unstable_target_is_an_execution_error(tmp_path):
@@ -705,14 +706,13 @@ def test_an_unstable_target_is_an_execution_error(tmp_path):
     robot = _Robot(_model(path), targets=[{"lift-act": 9e9}])
     with pytest.raises(RuntimeError, match="control period") as caught:
         sim.run_with_robot({"steps": 200}, robot)
-    assert not isinstance(caught.value, StopRequested)
+    assert not isinstance(caught.value, EndTrial)
     message = str(caught.value)
     assert any(name in message for name in ("BADQPOS", "BADQVEL", "BADQACC", "non-finite"))
     assert " at time " in message
     result = classify_run(
         planned_steps=200,
         control_calls=len(robot.calls),
-        requested=None,
         raised=caught.value,
     )
     assert result.outcome is RunOutcome.EXECUTION_ERROR

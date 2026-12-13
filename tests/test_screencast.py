@@ -14,7 +14,7 @@ import sys
 import pytest
 from world_fixtures import spec
 
-from livingproof_sim import StopRequest, StopRequested, validate_values
+from livingproof_sim import EndRequest, EndTrial, validate_values
 from livingproof_sim_mujoco import screencast
 from livingproof_sim_mujoco.simulator import MujocoSimulator
 
@@ -63,9 +63,9 @@ def _model(tmp_path: Path) -> dict:
 
 
 class _Robot:
-    def __init__(self, model, stop_at=None):
+    def __init__(self, model, end_at=None):
         self._model = model
-        self._stop_at = stop_at
+        self._end_at = end_at
         self.calls = 0
 
     def model(self):
@@ -76,8 +76,8 @@ class _Robot:
 
     def control(self, sensors, command):
         self.calls += 1
-        if self.calls == self._stop_at:
-            raise StopRequested(StopRequest(reason="fall", tick=self.calls))
+        if self.calls == self._end_at:
+            raise EndTrial(EndRequest(reason="left-world", tick=self.calls))
         return {"lift-act": 4.0 if self.calls % 20 < 10 else -4.0}
 
 
@@ -160,16 +160,24 @@ def test_open_loop_screencast_is_a_playable_webm_referenced_with_its_sha256(tmp_
     assert ImageChops.difference(first, last).getbbox() is not None
 
 
-def test_a_stopped_trial_keeps_the_frames_it_recorded(tmp_path):
+def test_an_ended_trial_returns_its_observations_and_a_finished_video(tmp_path):
     media = tmp_path / "media"
     media.mkdir()
     sim = MujocoSimulator()
     sim.setup({**BASE, "world": _world(), "robot_model": _model(tmp_path), "media_dir": str(media)})
-    with pytest.raises(StopRequested):
-        sim.run_with_robot({"name": "stopped", "steps": 40}, _Robot(_model(tmp_path), stop_at=11))
+    observations = sim.run_with_robot(
+        {"name": "ended", "steps": 40}, _Robot(_model(tmp_path), end_at=11)
+    )
     sim.stop()
-    assert sorted(p.name for p in media.iterdir()) == ["stopped.webm"]
-    assert len(_decode(media / "stopped.webm")) == 6
+    assert [o.step for o in observations] == list(range(11))
+    assert all("media" not in o.values for o in observations[:-1])
+    validate_values(observations[-1].values)
+    (entry,) = observations[-1].values["media"]
+    assert entry["path"] == "ended.webm"
+    assert sorted(p.name for p in media.iterdir()) == ["ended.webm"]
+    video = media / "ended.webm"
+    assert entry["sha256"] == hashlib.sha256(video.read_bytes()).hexdigest()
+    assert entry["frames"] == len(_decode(video)) == 6
 
 
 def test_media_without_pyav_fails_naming_the_extra(tmp_path, monkeypatch):
