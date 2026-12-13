@@ -25,6 +25,18 @@
       "commit": "64eb4aef094fc71836f3d6895cd106ba2b2c4075",
       "path": "tests/fixtures/worlds/l-shaped.json",
       "sha256": "902b3f5471effd870cac47d67d7524a9a61a1c40681ec9e0072b9d8fa401e573"
+    },
+    "hallway-open/0.2.0/world.json": {
+      "tag": "v2.0.0",
+      "commit": "c8dc39c0855119acb9571772ed76d940c6829729",
+      "path": "worlds/hallway-open/0.2.0/world.json",
+      "sha256": "fe8c81dc891c91f5793529eccd4604e18dc3fdd817293416287e133bb8a7db61"
+    },
+    "hallway-corner/0.3.0/world.json": {
+      "tag": "v2.0.0",
+      "commit": "c8dc39c0855119acb9571772ed76d940c6829729",
+      "path": "worlds/hallway-corner/0.3.0/world.json",
+      "sha256": "9f9157a5365d434456f6fc81cfe30f7fe578e29a9e94954a240ba51bfdc5812b"
     }
   }
 }

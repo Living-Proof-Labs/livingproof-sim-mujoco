@@ -41,6 +41,9 @@ PINNED = {
 SUPPORTED_FORMAT = "livingproof-world/0.1"
 # Format 0.2 ("Any layout") has the same keys as 0.1; every wall is still an
 # axis-aligned box, so the same MJCF mapping applies.
+# A world with `boundaries` (livingproof-worlds 0.5 contract) declares the region a runner
+# ends a trial at. The simulator never ends a trial, so `boundaries` is checked for shape and
+# builds nothing: the walls and floor edges it names are the geometry built from `geometry`.
 # Format 0.3 keeps those keys and adds a `traversals` list of
 # {name, from, start, route, finish} naming existing places. Geometry and
 # places still map the same way, so the named start, route and finish places
@@ -57,6 +60,7 @@ TRAVERSAL_KEYS = {"name", "from", "start", "route", "finish"}
 TRAVERSAL_PLACE_FIELDS = ("from", "start", "route", "finish")
 WORLD_KEYS = {
     "format",
+    "boundaries",
     "id",
     "content_version",
     "title",
@@ -175,6 +179,8 @@ def supported(world: dict) -> None:
         for key in sorted(set(p) - allowed):
             raise Unsupported(fid, ver, f"place {p.get('name')!r} field {key!r}")
     _shape(fid, ver, world, world_shapes.require_unique_names)
+    if "boundaries" in world:
+        _shape(fid, ver, world["boundaries"], world_shapes.require_boundaries)
     if world.get("format") == "livingproof-world/0.3":
         _supported_traversals(fid, ver, world)
 
