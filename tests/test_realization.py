@@ -195,6 +195,19 @@ def test_mjcf_compiles_with_geometry_verbatim_and_places_as_sites(world):
     assert model.ngeom == 3  # no robot, no probe in the world model
 
 
+def test_walls_are_translucent_and_the_floor_opaque_so_the_screencast_shows_the_robot(world):
+    doc, _ = world
+    model = realization.compile_model(mjcf(world))
+    roles = {g["name"]: g["role"] for g in doc["geometry"]}
+    assert "wall" in roles.values()
+    for name, role in roles.items():
+        alpha = model.geom_rgba[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, name)][3]
+        if role == "wall":
+            assert 0 < alpha < 1, (name, alpha)
+        else:
+            assert alpha == 1, (name, alpha)
+
+
 def test_places_and_yaws_read_back_as_the_spec_says(world):
     doc, _ = world
     model = realization.compile_model(mjcf(world))
