@@ -156,9 +156,9 @@ def test_livingproof_sim_dependency_is_a_floor_not_a_pin():
     )
     assert requirement.name == "livingproof-sim"
     assert not any(item.operator in ("==", "===") for item in requirement.specifier)
-    # 3.1.0 is the first release with validate_targets, which _apply() calls.
-    assert Version("3.0.1") not in requirement.specifier
-    assert Version("3.1.0") in requirement.specifier
+    # 5.0.0 is the first release with EndTrial, which _loop() catches.
+    assert Version("4.0.0") not in requirement.specifier
+    assert Version("5.0.0") in requirement.specifier
     assert Version("9.0.0") in requirement.specifier
     lock = tomllib.loads((ROOT / "uv.lock").read_text())
     package = next(item for item in lock["package"] if item["name"] == "livingproof-sim-mujoco")
