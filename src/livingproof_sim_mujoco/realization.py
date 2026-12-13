@@ -304,7 +304,9 @@ def to_mjcf(
         "  <worldbody>",
         '    <light pos="0 0 6" dir="0 0 -1" directional="true"/>',
     ]
-    colours = {"floor": "0.80 0.82 0.85 1", "wall": "0.45 0.50 0.58 1"}
+    # Walls are translucent (alpha 0.45, as before #389) so the screencast shows the robot
+    # through them. Colour is visual only: it never changes collisions or the dynamics.
+    colours = {"floor": "0.80 0.82 0.85 1", "wall": "0.55 0.60 0.70 0.45"}
     for g in world["geometry"]:
         half = [s / 2 for s in g["size"]]
         out.append(

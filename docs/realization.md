@@ -60,6 +60,9 @@ flat box site, and poses as sites whose quaternion encodes the yaw. Formats
 `livingproof-world/0.1`, `0.2` and `0.3` map the same way; a 0.3 `traversals` list must name
 existing places.
 
+Floor geoms are opaque and wall geoms translucent (alpha 0.45), so the trial screencast shows
+the robot through a wall. Colour is visual only and never changes collisions.
+
 A world may declare `boundaries` (hallway-open 0.2.0, hallway-corner 0.3.0): the closed region a
 runner ends a trial at, as floor-plane `vertices` and one named `edges` entry per vertex, each a
 `wall` or `floor-edge`. The simulator never ends a trial, so `boundaries` builds nothing; the walls
