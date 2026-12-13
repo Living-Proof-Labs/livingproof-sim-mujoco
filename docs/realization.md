@@ -48,8 +48,9 @@ Translation refuses, before building any model:
   the expected and the received id, version and format;
 - a world id and version with no realization: `UNSUPPORTED: <world> <version>: no MuJoCo realization`.
 
-Realizations today: `hallway-open` 0.1.0 (`livingproof-world/0.1`), `hallway-corner`
-0.1.0 (`livingproof-world/0.2`), and `hallway-corner` 0.2.0 (`livingproof-world/0.3`).
+Realizations today: `hallway-open` 0.1.0 (`livingproof-world/0.1`), `hallway-open` 0.2.0
+(`livingproof-world/0.1`), `hallway-corner` 0.1.0 (`livingproof-world/0.2`), and `hallway-corner`
+0.2.0 and 0.3.0 (`livingproof-world/0.3`).
 
 ## What is translated
 
@@ -58,6 +59,12 @@ segments as a reference site plus `name/0` and `name/1`, polylines as `name/i`, 
 flat box site, and poses as sites whose quaternion encodes the yaw. Formats
 `livingproof-world/0.1`, `0.2` and `0.3` map the same way; a 0.3 `traversals` list must name
 existing places.
+
+A world may declare `boundaries` (hallway-open 0.2.0, hallway-corner 0.3.0): the closed region a
+runner ends a trial at, as floor-plane `vertices` and one named `edges` entry per vertex, each a
+`wall` or `floor-edge`. The simulator never ends a trial, so `boundaries` builds nothing; the walls
+and open floor ends it names are the geometry built from `geometry`. A malformed `boundaries` is
+UNSUPPORTED.
 
 Any declared feature without a mapping (another format, a non-box geometry, an unknown role,
 place type or field, units other than `m`, a malformed or non-finite number, a wrong point

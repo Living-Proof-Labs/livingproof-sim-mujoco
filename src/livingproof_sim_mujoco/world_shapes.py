@@ -93,6 +93,37 @@ def require_place_item(item: Any, label: str) -> dict:
     return obj
 
 
+BOUNDARY_KINDS = ("wall", "floor-edge")
+
+
+def require_boundaries(value: Any, label: str = "boundaries") -> dict:
+    """The trial region: at least 3 floor-plane vertices and one named edge of a known kind each."""
+    obj = require_object(value, label)
+    for key in sorted(set(obj) - {"vertices", "edges"}):
+        raise WorldShapeError(f"{label} has an unknown field {key!r}")
+    for key in ("vertices", "edges"):
+        if not isinstance(obj.get(key), list):
+            raise WorldShapeError(f"{label} {key} must be a list")
+    vertices, edges = obj["vertices"], obj["edges"]
+    if len(vertices) < 3:
+        raise WorldShapeError(f"{label} vertices must have at least 3 points")
+    for index, vertex in enumerate(vertices):
+        if not isinstance(vertex, list) or len(vertex) != 2:
+            raise WorldShapeError(f"{label} vertices[{index}] must be a list of 2 numbers")
+        for axis, number in enumerate(vertex):
+            require_number(number, f"{label} vertices[{index}][{axis}]")
+    if len(edges) != len(vertices):
+        raise WorldShapeError(f"{label} must have one edge per vertex")
+    for index, edge in enumerate(edges):
+        item = require_object(edge, f"{label} edges[{index}]")
+        for key in sorted(set(item) - {"name", "kind"}):
+            raise WorldShapeError(f"{label} edges[{index}] has an unknown field {key!r}")
+        require_string(item.get("name"), f"{label} edges[{index}] name")
+        if item.get("kind") not in BOUNDARY_KINDS:
+            raise WorldShapeError(f"{label} edges[{index}] kind must be one of {BOUNDARY_KINDS}")
+    return obj
+
+
 def require_unique_names(world: dict) -> None:
     """Refuse a repeated geometry or place name, naming the duplicate."""
     for field in ("geometry", "places"):

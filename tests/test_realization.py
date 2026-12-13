@@ -85,6 +85,8 @@ def test_sha256_must_be_a_hex_digest(world, bad):
         "hallway-open/0.1.0/world.json",
         "hallway-corner/0.1.0/world.json",
         "hallway-corner/0.2.0/world.json",
+        "hallway-open/0.2.0/world.json",
+        "hallway-corner/0.3.0/world.json",
     ],
 )
 def test_every_realization_builds_the_spec_it_declares(name):
@@ -100,7 +102,7 @@ def test_every_realization_builds_the_spec_it_declares(name):
 
 
 @pytest.mark.parametrize(
-    "world_id,version", [("hallway-closed", "0.1.0"), ("hallway-open", "0.2.0")]
+    "world_id,version", [("hallway-closed", "0.1.0"), ("hallway-open", "0.9.0")]
 )
 def test_a_spec_with_no_realization_is_unsupported_not_substituted(world_id, version):
     with pytest.raises(realization.Unsupported, match="no MuJoCo realization") as info:
@@ -349,6 +351,8 @@ BOTH = [
     "hallway-open/0.1.0/world.json",
     "hallway-corner/0.1.0/world.json",
     "hallway-corner/0.2.0/world.json",
+    "hallway-open/0.2.0/world.json",
+    "hallway-corner/0.3.0/world.json",
 ]
 
 
