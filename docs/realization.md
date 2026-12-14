@@ -26,8 +26,9 @@ hash the document or verify the digest; integrity checking belongs to the caller
 
 `MujocoSimulator.setup` builds that same MJCF. When the caller supplies a robot model, the
 simulator attaches the caller's MJCF at the world origin and checks that the named base body,
-keyframe, actuators and sensors are in the compiled model. It does not move the base onto a
-named start place. A keyframe in the caller's model is applied as stored. See
+keyframe, actuators and sensors are in the compiled model. Without a setup `start` it does not
+move the base: a keyframe in the caller's model is applied as stored. With `start`, the name of
+a pose place, each run moves the base to that place's x, y and yaw. See
 [Use as a simulator](simulator.md).
 
 ## How a realization declares its spec
