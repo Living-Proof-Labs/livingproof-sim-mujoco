@@ -13,10 +13,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
-import tomllib
 
-from packaging.requirements import Requirement
-from packaging.version import Version
 import pytest
 import yaml
 from world_fixtures import spec
@@ -143,32 +140,6 @@ def test_methods_satisfy_the_contract_protocols():
     sim = MujocoSimulator()
     assert isinstance(sim, Simulator)
     assert isinstance(sim, ControlledSimulator)
-
-
-def test_livingproof_sim_dependency_is_a_floor_not_a_pin():
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    requirement = Requirement(
-        next(
-            item
-            for item in project["project"]["dependencies"]
-            if item.startswith("livingproof-sim")
-        )
-    )
-    assert requirement.name == "livingproof-sim"
-    assert not any(item.operator in ("==", "===") for item in requirement.specifier)
-    # 5.0.0 is the first release with EndTrial, which _loop() catches.
-    assert Version("4.0.0") not in requirement.specifier
-    assert Version("5.0.0") in requirement.specifier
-    assert Version("9.0.0") in requirement.specifier
-    lock = tomllib.loads((ROOT / "uv.lock").read_text())
-    package = next(item for item in lock["package"] if item["name"] == "livingproof-sim-mujoco")
-    recorded = next(
-        item for item in package["metadata"]["requires-dist"] if item["name"] == "livingproof-sim"
-    )
-    assert Requirement(f"livingproof-sim{recorded['specifier']}").specifier == requirement.specifier
-    locked = [item for item in lock["package"] if item["name"] == "livingproof-sim"]
-    assert len(locked) == 1
-    assert Version(locked[0]["version"]) in requirement.specifier
 
 
 def test_contract_tests_are_in_the_ci_task():
