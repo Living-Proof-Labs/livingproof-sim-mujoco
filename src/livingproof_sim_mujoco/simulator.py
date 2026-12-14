@@ -18,8 +18,15 @@ from pathlib import Path
 from typing import Any
 
 import mujoco
+import numpy as np
 
-from livingproof_sim import EndTrial, validate_setup, validate_targets, validate_trial
+from livingproof_sim import (
+    ContractValidationError,
+    EndTrial,
+    validate_setup,
+    validate_targets,
+    validate_trial,
+)
 from livingproof_sim.contract import (
     DEFAULT_CONTROL_DT_S,
     DEFAULT_LOOP_STEPS,
@@ -76,9 +83,17 @@ class MujocoSimulator:
         self._sensors: dict[str, int] = {}
         self._targets: dict[str, float] = {}
         self._media_dir: Path | None = None
+        self._start_name: str | None = None
+        # The base pose (x, y, yaw in degrees) of the setup config's `start` place, or None.
+        self._start: tuple[float, float, float] | None = None
 
     def setup(self, config: dict[str, Any]) -> None:
         """Compile ``config['world']`` and, when given, spawn ``config['robot_model']``.
+
+        With ``config['start']``, the name of a pose place in the world, every run starts the
+        robot's base at that place's x, y and yaw and keeps its keyframe's joint pose and base
+        height. A place the world lacks, or a base body the pose cannot move, raises
+        ``ContractValidationError`` with ``key`` ``start``.
 
         With ``config['media_dir']`` each run also writes a screencast there. The config is
         first checked against livingproof-sim's setup schema (``validate_setup``), so an unknown
@@ -92,7 +107,8 @@ class MujocoSimulator:
         media_dir = screencast.media_dir(config.get("media_dir"))
         # The new world is stored by _install only once every check passes, so a config this
         # package refuses (for example an actuator the MJCF lacks) leaves the earlier setup.
-        self._install((spec, world_id, world_version, digest), robot_model)
+        start = config.get("start")
+        self._install((spec, world_id, world_version, digest), robot_model, start)
         self._setup_has_robot_model = robot_model is not None
         self._media_dir = media_dir
 
@@ -128,7 +144,7 @@ class MujocoSimulator:
             # Rebuild only when this robot's checked model differs from the installed one.
             # A checked model pins the file by sha256, so equal mappings mean the same body.
             if own != self._robot_model:
-                self._install(self._world, own)
+                self._install(self._world, own, self._start_name)
         return self._execute(trial, robot)
 
     def stop(self) -> None:
@@ -150,6 +166,7 @@ class MujocoSimulator:
         self,
         world_request: tuple[dict[str, Any], str, str, str],
         robot_model: dict[str, Any] | None,
+        start: str | None = None,
     ) -> None:
         spec, world_id, world_version, digest = world_request
         xml = realization.to_mjcf(
@@ -165,6 +182,7 @@ class MujocoSimulator:
         model = _compile(world)
         _require_names(model, robot_model)
         actuators, joints, sensors = _indexes(model, robot_model)
+        start_pose = _start_pose(spec, model, robot_model, start)
         control_dt_s = _control_dt(robot_model) if robot_model is not None else DEFAULT_CONTROL_DT_S
         period_steps = _period_steps(control_dt_s, float(model.opt.timestep))
         # Assign only after the model is complete, so a refused spec or model leaves the
@@ -175,6 +193,8 @@ class MujocoSimulator:
         self._robot_model = robot_model
         self._base_body = _PROBE_BODY if robot_model is None else robot_model["base_body"]
         self._world_geoms = frozenset(item["name"] for item in spec["geometry"])
+        self._start = start_pose
+        self._start_name = start
         self._control_dt_s = control_dt_s
         self._period_steps = period_steps
         self._actuators = actuators
@@ -261,6 +281,8 @@ class MujocoSimulator:
             mujoco.mj_resetDataKeyframe(self._model, self._data, key_id)
         else:
             mujoco.mj_resetData(self._model, self._data)
+        if self._start is not None:
+            _place_base(self._model, self._data, self._base_body, self._start)
         self._targets = {}
         mujoco.mj_forward(self._model, self._data)
 
@@ -370,6 +392,82 @@ def _world_request(world: Any) -> tuple[dict[str, Any], str, str, str]:
             f"got id {spec_id!r} version {spec_version!r}"
         )
     return spec, spec_id, spec_version, digest
+
+
+def _start_pose(
+    spec: Mapping[str, Any],
+    model: mujoco.MjModel,
+    robot_model: dict[str, Any] | None,
+    start: str | None,
+) -> tuple[float, float, float] | None:
+    """The (x, y, yaw degrees) of the pose place ``start``, checked against the compiled model.
+
+    ``None`` for no start place. Refused with ``ContractValidationError`` (key ``start``)
+    when the world has no pose place of that name, or when the base cannot be moved there:
+    a robot's base body needs its own free joint. Without a robot the probe sphere slides to
+    the place; a sphere has no heading, so its yaw is not applied.
+    """
+    if start is None:
+        return None
+    places = spec.get("places")
+    place = next(
+        (
+            item
+            for item in (places if isinstance(places, list) else ())
+            if isinstance(item, Mapping)
+            and item.get("name") == start
+            and item.get("type") == "pose"
+        ),
+        None,
+    )
+    if place is None:
+        raise ContractValidationError(
+            f"setup config 'start' {start!r} is not a pose place in the world.", key="start"
+        )
+    x, y = float(place["position"][0]), float(place["position"][1])
+    if robot_model is None:
+        return x, y, 0.0
+    body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, robot_model["base_body"])
+    first = int(model.body_jntadr[body])
+    if int(model.body_jntnum[body]) < 1 or int(model.jnt_type[first]) != int(
+        mujoco.mjtJoint.mjJNT_FREE
+    ):
+        raise ContractValidationError(
+            f"start place {start!r} cannot be applied: base body {robot_model['base_body']!r} "
+            "has no free joint to place.",
+            key="start",
+        )
+    return x, y, float(place["yaw_deg"])
+
+
+def _place_base(
+    model: mujoco.MjModel, data: mujoco.MjData, base_body: str, pose: tuple[float, float, float]
+) -> None:
+    """Move the base to the start place after a reset: x and y and yaw, never the height.
+
+    The reset (the keyframe, or the model's default state) already holds the joint pose and
+    the base height. A robot's yaw turns the base orientation it has; the probe only slides.
+    """
+    x, y, yaw_deg = pose
+    body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, base_body)
+    if body >= 0 and int(model.body_jntnum[body]) >= 1:
+        joint = int(model.body_jntadr[body])
+        if int(model.jnt_type[joint]) == int(mujoco.mjtJoint.mjJNT_FREE):
+            address = int(model.jnt_qposadr[joint])
+            data.qpos[address] = x
+            data.qpos[address + 1] = y
+            turned = np.zeros(4)
+            mujoco.mju_mulQuat(
+                turned,
+                np.array(realization.yaw_quat(yaw_deg)),
+                data.qpos[address + 3 : address + 7].copy(),
+            )
+            data.qpos[address + 3 : address + 7] = turned
+            return
+    for axis, value in (("probe-x", x), ("probe-y", y)):
+        joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, axis)
+        if joint >= 0:
+            data.qpos[int(model.jnt_qposadr[joint])] = value
 
 
 def _check_robots_own_model(described: Any) -> None:

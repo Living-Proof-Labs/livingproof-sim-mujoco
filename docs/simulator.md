@@ -20,9 +20,9 @@ open-loop path and calls no robot.
 ## Setup
 
 `setup(config)` requires the contract keys `trial`, `world` and `robot`, and accepts the
-optional `robot_model` and `media_dir` (see [Screencast](#screencast)). It builds from
-`world`, `robot_model` and `media_dir`. `trial` and `robot` are checked but not otherwise
-used.
+optional `robot_model`, `start` (see [Start place](#start-place)) and `media_dir` (see
+[Screencast](#screencast)). It builds from `world`, `robot_model`, `start` and `media_dir`.
+`trial` and `robot` are checked but not otherwise used.
 
 Before it builds anything, `setup` checks the config with livingproof-sim's
 `validate_setup`: `trial`, `world` and `robot` are required (`robot` may be `null`), an
@@ -59,6 +59,19 @@ With no `robot_model`, setup builds the world with the realization's probe spher
 
 `control_dt_s` defaults to the contract's 0.02 seconds and must be a positive multiple
 of the realized timestep (0.002 seconds for the realizations shipped today).
+
+## Start place
+
+`start` names a pose place of the world (`type` `"pose"`, with `position` and `yaw_deg`), for
+example the `places.start` of the scenario being run. Every `run` and `run_with_robot` begins with
+the base at that place's x and y, turned by its `yaw_deg`. The model's own state is kept: its
+`keyframe` joint pose and the base height, so the place's z is not used. Without `start` the
+base begins where the model puts it, at the world origin for a model written around it.
+
+A `start` the simulator cannot apply raises livingproof-sim's `ContractValidationError` with `key`
+`start`, before anything is stored: a name the world has no pose place for, or a robot whose
+`base_body` has no joint of its own that is free, since only a free base can be moved to a place.
+Without a robot the probe sphere slides to the place's x and y, and its yaw is not applied.
 
 ## Run
 
