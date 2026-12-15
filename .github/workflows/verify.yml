@@ -218,7 +218,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > artifacts/release.json
           python3 tools/released_manual.py
       - id: build-manual
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@bbfcca6a52dc90ec06253f831a5a8f9e91bfba40 # v1.2.3
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@c7b79cc828e2a4745c448ab765589e02f8d8a821 # v2.1.1
         with:
           mode: release
           version: ${{ env.VERSION }}
@@ -321,7 +321,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-boundary.outputs.release-needed == 'true'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.0
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.6
     with:
       draft-release: true
   assemble:
@@ -395,7 +395,7 @@ jobs:
           DEBIAN_OUTCOME: ${{ steps.debian.outcome }}
         run: python3 tools/release_assets.py
       - name: Attach tested assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.11
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.25
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -424,7 +424,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@308f1e5f4990069a4646dcc663a07b7f84f59241 # v1.3.0
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@5aa1bb9fed6832865728f2cb8bdd2824d6df99c9 # v1.3.1
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
