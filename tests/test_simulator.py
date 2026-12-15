@@ -857,4 +857,3 @@ def test_robot_geoms_with_disabled_collision_collide_with_world_without_self_col
         if "wall-left" in (c["geom_a"], c["geom_b"])
     ]
     assert wall_contacts, "Expected robot geom with 0/0 collision to register wall-left contact"
-
