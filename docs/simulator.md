@@ -151,7 +151,9 @@ Each result is a `SimulationObservation` with `step`, `time_s`, and `values`:
 | `contacts` | `geom_a`, `geom_b`, and `depth` for each contact between a world geom and the robot or probe. Names are in alphabetical order. `depth` is the penetration, the negation of MuJoCo's contact distance. |
 
 The keys carry no hallway, route, or grading terms. A contact's geom name may still be
-a name from the world spec, such as a wall.
+a name from the world spec, such as a wall. When attaching a robot MJCF, every robot
+geom whose `contype` and `conaffinity` are both `0` is enabled for collision with
+world geoms (walls and floor) without turning on robot self-collision.
 
 ## Ending a trial early
 
