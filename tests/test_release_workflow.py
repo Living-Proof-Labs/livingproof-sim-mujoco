@@ -224,7 +224,11 @@ def test_pages_builds_only_after_release_and_checks_uploaded_bytes():
     assert deploy["concurrency"] == {"group": "mujoco-pages", "cancel-in-progress": False}
     steps = deploy["steps"]
     runs = [s.get("run", "") for s in steps]
-    guard = next(i for i, run in enumerate(runs) if "python3 tools/released_manual.py\n" in run)
+    guard = next(
+        i
+        for i, run in enumerate(runs)
+        if "python3 artifacts/guard/tools/released_manual.py\n" in run
+    )
     build = next(i for i, s in enumerate(steps) if s.get("id") == "build-manual")
     assert "build-manual@" in steps[build]["uses"]
     assert guard < build

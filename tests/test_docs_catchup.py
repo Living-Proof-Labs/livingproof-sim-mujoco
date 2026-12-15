@@ -187,7 +187,7 @@ def test_catchup_deploy_uses_shared_build_manual_after_release_guard():
     guard = next(
         i
         for i, step in enumerate(steps)
-        if "python3 tools/released_manual.py" in (step.get("run") or "")
+        if "python3 artifacts/guard/tools/released_manual.py" in (step.get("run") or "")
     )
     build = next(i for i, step in enumerate(steps) if "build-manual@" in str(step.get("uses", "")))
     assert guard < build
