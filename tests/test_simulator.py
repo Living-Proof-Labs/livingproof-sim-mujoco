@@ -811,3 +811,50 @@ def test_installed_wheel_resolves_mujoco_by_name(tmp_path):
         "assert info.distribution == 'livingproof-sim-mujoco'\n"
     )
     subprocess.run([str(python), str(script)], check=True)
+
+
+def test_robot_geoms_with_disabled_collision_collide_with_world_without_self_collision(tmp_path):
+    """Robot geoms with contype/conaffinity 0/0 register wall contact without self-collision."""
+    xml = """
+    <mujoco model="non-colliding-robot">
+      <default>
+        <geom contype="0" conaffinity="0"/>
+      </default>
+      <worldbody>
+        <body name="base" pos="0 0 0.5">
+          <geom name="torso" type="box" size="0.1 0.1 0.1" mass="1"/>
+          <geom name="overlap" type="box" size="0.1 0.1 0.1" mass="0.1"/>
+          <geom name="foot" type="box" size="0.05 0.05 0.05" pos="0 0 -0.1" contype="1" conaffinity="1" mass="0.5"/>
+          <joint name="slide_y" type="slide" axis="0 1 0"/>
+        </body>
+      </worldbody>
+      <actuator>
+        <velocity name="drive_y" joint="slide_y" kv="50"/>
+      </actuator>
+    </mujoco>
+    """
+    path = tmp_path / "robot.xml"
+    path.write_text(xml)
+    model = _model(path, actuators=["drive_y"], sensors=[])
+    sim = MujocoSimulator()
+    sim.setup({**BASE, "world": _world(), "robot_model": model})
+    # Overlapping robot geoms (torso, overlap, foot) must not self-collide.
+    assert sim._model.geom("torso").contype == 0
+    assert sim._model.geom("torso").conaffinity == 2
+
+    class _DriveToWall:
+        def model(self):
+            return None
+
+        def control(self, obs, command):
+            return {"drive_y": 2.0}
+
+    observations = sim.run_with_robot({"steps": 50}, _DriveToWall())
+    wall_contacts = [
+        c
+        for obs in observations
+        for c in obs.values["contacts"]
+        if "wall-left" in (c["geom_a"], c["geom_b"])
+    ]
+    assert wall_contacts, "Expected robot geom with 0/0 collision to register wall-left contact"
+

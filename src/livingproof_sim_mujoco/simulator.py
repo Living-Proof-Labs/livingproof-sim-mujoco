@@ -534,9 +534,20 @@ def _attach_robot(world: mujoco.MjSpec, path: str) -> None:
     An empty name prefix keeps the body, joint, actuator and sensor names the
     caller wrote in ``robot_model``. MuJoCo warns that an empty prefix can hinder
     saving the combined model; this simulator does not save it.
+
+    Robot geoms with ``contype == 0`` and ``conaffinity == 0`` are given
+    ``conaffinity = 2`` (with ``contype = 0``), and world geoms are given bit 1
+    in ``contype`` and ``conaffinity``, so every robot geom can collide with the
+    world (walls and floor) without turning on robot self-collision.
     """
+    for geom in world.geoms:
+        geom.contype |= 2
+        geom.conaffinity |= 2
     frame = world.worldbody.add_frame(pos=[0.0, 0.0, 0.0], quat=[1.0, 0.0, 0.0, 0.0])
     child = mujoco.MjSpec.from_file(path)
+    for geom in child.geoms:
+        if geom.contype == 0 and geom.conaffinity == 0:
+            geom.conaffinity = 2
     world.attach(child, frame=frame, prefix="")
 
 
