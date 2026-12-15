@@ -210,13 +210,21 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
+      - name: Check out release guard tooling from this run's commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: artifacts/guard
+          fetch-depth: 1
+          persist-credentials: false
       - name: Require the published immutable release for this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p artifacts
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > artifacts/release.json
-          python3 tools/released_manual.py
+          python3 artifacts/guard/tools/released_manual.py
+          rm -rf artifacts/guard
       - id: build-manual
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@c7b79cc828e2a4745c448ab765589e02f8d8a821 # v2.1.1
         with:
