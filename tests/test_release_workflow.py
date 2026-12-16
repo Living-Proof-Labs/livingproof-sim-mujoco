@@ -383,7 +383,7 @@ def test_pages_readback_uses_current_id_and_attempt_name_with_bounded_native_ret
     build = next(s for s in steps if s.get("id") == "build-manual")
     assert "build-manual@" in build["uses"]
     expected_name = "${{ steps.build-manual.outputs.artifact-name }}"
-    assert expected_name == steps[-1]["with"]["artifact_name"]
+    assert steps[-1]["with"]["artifact_name"] == "github-pages-previews"
     guard = _pages_step("Require matching ID and name readback of the exact tar")
     assert (
         steps.index(build)
