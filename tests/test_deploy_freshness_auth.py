@@ -277,6 +277,7 @@ def test_repository_workflows_authenticate_every_main_freshness_read():
     job, guard = _guard(document)
     assert job["permissions"] == {
         "contents": "read",
+        "actions": "read",
         "pages": "write",
         "id-token": "write",
     }

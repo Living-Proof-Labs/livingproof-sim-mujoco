@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Publish manual PR previews
+
+on:
+  workflow_run:
+    workflows: [Repository manual]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  deploy-docs:
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-sim-mujoco' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: repository-manual-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Find the latest published release
+        id: release
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/resolve-latest-release@c7b79cc828e2a4745c448ab765589e02f8d8a821 # v2.1.1
+      - name: Assemble the released manual and open PR previews
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@c7b79cc828e2a4745c448ab765589e02f8d8a821 # v2.1.1
+        with:
+          preview-workflow: manual.yml
+          release-workflow: verify.yml
+          release-tag: ${{ steps.release.outputs.tag }}
+          release-commit: ${{ steps.release.outputs.commit }}
+          output-dir: ${{ runner.temp }}/combined-site
+      - name: Upload the manual and previews
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          name: github-pages-previews
+          path: ${{ runner.temp }}/combined-site
+          include-hidden-files: true
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        with:
+          artifact_name: github-pages-previews
