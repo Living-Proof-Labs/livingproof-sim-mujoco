@@ -220,8 +220,16 @@ def test_pages_builds_only_after_release_and_checks_uploaded_bytes():
         and "assemble" in deploy["needs"]
     )
     assert "needs.docs-plan.outputs.deploy == 'true'" in deploy["if"]
-    assert deploy["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
-    assert deploy["concurrency"] == {"group": "mujoco-pages", "cancel-in-progress": False}
+    assert deploy["permissions"] == {
+        "contents": "read",
+        "actions": "read",
+        "pages": "write",
+        "id-token": "write",
+    }
+    assert deploy["concurrency"] == {
+        "group": "repository-manual-pages",
+        "cancel-in-progress": False,
+    }
     steps = deploy["steps"]
     runs = [s.get("run", "") for s in steps]
     guard = next(
@@ -233,7 +241,7 @@ def test_pages_builds_only_after_release_and_checks_uploaded_bytes():
     assert "build-manual@" in steps[build]["uses"]
     assert guard < build
     artifact = steps[-1]["with"]["artifact_name"]
-    assert artifact == "${{ steps.build-manual.outputs.artifact-name }}"
+    assert artifact == "github-pages-previews"
     assert steps[0]["with"]["ref"] == "${{ needs.docs-plan.outputs.tag }}"
     # Delivery retry has no release mutation and never needs the writer rerun.
     assert not any("gh release " in run or "git tag " in run for run in runs)
