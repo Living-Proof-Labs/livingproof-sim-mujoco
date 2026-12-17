@@ -33,6 +33,10 @@ services:
       UV_CACHE_DIR: /tmp/mujoco-browser-cache
       UV_PYTHON_DOWNLOADS: never
       PATH: "/workspace/mujoco/artifacts/.browser-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      GITHUB_ACTIONS: "${GITHUB_ACTIONS:-}"
+      GITHUB_RUN_ID: "${GITHUB_RUN_ID:-}"
+      GITHUB_REPOSITORY: "${GITHUB_REPOSITORY:-}"
+      GITHUB_SERVER_URL: "${GITHUB_SERVER_URL:-}"
     volumes:
       - .:/workspace/mujoco
   # The released shared Living Proof development image checks the Python distributions
