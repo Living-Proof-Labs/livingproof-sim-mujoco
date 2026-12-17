@@ -252,7 +252,7 @@ jobs:
           python3 artifacts/guard/tools/released_manual.py
           rm -rf artifacts/guard
       - id: build-manual
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@66e94a1c7d6c0baef0d7e52b4ec2034412286531 # v2.4.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@d63892a3d2549c6e33910d9dae64e5a5d989ad8e # v2.4.6
         with:
           mode: release
           version: ${{ env.VERSION }}
@@ -340,7 +340,7 @@ jobs:
           test -f "$RUNNER_TEMP/release-manual/index.html"
       - name: Assemble the release manual with open PR previews
         if: steps.fresh.outputs.deploy == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@66e94a1c7d6c0baef0d7e52b4ec2034412286531 # v2.4.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@d63892a3d2549c6e33910d9dae64e5a5d989ad8e # v2.4.6
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: manual.yml
@@ -378,7 +378,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-boundary.outputs.release-needed == 'true'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.14
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.17
     with:
       draft-release: true
   assemble:
@@ -420,7 +420,7 @@ jobs:
           DEBIAN_OUTCOME: ${{ steps.debian.outcome }}
         run: python3 tools/release_assets.py
       - name: Attach tested assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.26
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.37
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -449,7 +449,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@a92829a08e6735a6688ff2af3ee660262f918e7f # v1.3.3
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@d501159d9790e1538d05182f1daff91587eabf9e # v1.3.11
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
