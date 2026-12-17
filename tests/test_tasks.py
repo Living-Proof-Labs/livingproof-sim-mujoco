@@ -10,7 +10,7 @@ import subprocess
 import pytest
 
 
-@pytest.mark.parametrize("task,build", [("setup", True), ("test", False), ("package", False)])
+@pytest.mark.parametrize("task,build", [("setup", False), ("test", False), ("package", False)])
 def test_host_dispatch_keeps_compose(tmp_path, task, build):
     """Given a host, contributor tasks still invoke the Compose tooling service."""
     log = tmp_path / "calls"
@@ -58,16 +58,16 @@ def _runtime_test_commands():
     return [command for command in tasks["test"]["cmds"] if isinstance(command, str)]
 
 
-def test_the_development_image_has_a_headless_egl_driver():
-    """MUJOCO_GL=egl needs libEGL, Mesa's EGL driver and a GL library PyOpenGL can load.
+def test_the_development_image_uses_shared_pinned_image():
+    """Tooling and browser services use the shared pinned images with no repo-local Dockerfile."""
+    import yaml
 
-    PyOpenGL's EGL platform loads libOpenGL or libGL; without one, ``import mujoco``
-    fails with "'NoneType' object has no attribute 'glGetError'" (CI run 43861442755).
-    """
-    dockerfile = Path("Dockerfile").read_text()
-    development = dockerfile.split("AS development", 1)[1].split("\nFROM ", 1)[0]
-    packages = set(development.replace("\\\n", " ").split())
-    assert {"libegl1", "libegl-mesa0", "libgl1-mesa-dri", "libopengl0", "libgl1"} <= packages
+    assert not Path("Dockerfile").exists()
+    compose = yaml.safe_load(Path("compose.yaml").read_text())["services"]
+    assert compose["tooling"]["image"].startswith("ghcr.io/living-proof-labs/livingproof:")
+    assert "-development@sha256:" in compose["tooling"]["image"]
+    assert compose["browser"]["image"].startswith("ghcr.io/living-proof-labs/browser-development:")
+    assert "@sha256:" in compose["browser"]["image"]
 
 
 # These modules have their own Taskfile tasks, not the main CI ``test`` task.

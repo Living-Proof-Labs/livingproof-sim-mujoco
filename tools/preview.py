@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 # A CPU renderer works on the supported Linux amd64 development image without
 # a display, GPU, Docker socket, or changes to the installed CLI's runtime.
-os.environ["MUJOCO_GL"] = "osmesa"
+os.environ.setdefault("MUJOCO_GL", "osmesa")
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = """<!doctype html>

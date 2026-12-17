@@ -776,7 +776,7 @@ def test_runtime_requires_python_3_12_for_the_contract():
     package = (ROOT / "tools" / "package.py").read_text()
     assert "sys.version_info[:2] != (3, 12)" in package
     assert "python3 (>= 3.12), python3 (<< 3.13)" in package
-    assert "python:3.12.16-slim-bookworm@" in (ROOT / "Dockerfile").read_text()
+    assert "python:3.12-slim-bookworm@" in (ROOT / "tools" / "smoke.sh").read_text()
     assert "MUJOCO_LOG.TXT" in (ROOT / ".gitignore").read_text()
 
 

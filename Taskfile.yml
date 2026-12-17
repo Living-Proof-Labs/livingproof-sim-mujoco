@@ -6,7 +6,7 @@ tasks:
     desc: Show available commands
     cmds: [task --list]
   setup:
-    desc: Build the development image and install locked dependencies
+    desc: Install locked dependencies in the shared development image
     cmds: [bash tools/run-task.sh setup]
   check:
     desc: Check code and generated help in the development environment
@@ -27,7 +27,7 @@ tasks:
     preconditions:
       - sh: command -v docker
         msg: 'This host product task requires Docker. Run it on a Docker host; inside the container use task verify or task package.'
-    desc: Test installed Python wheels and the runtime image
+    desc: Test installed Python wheels in a clean Python container
     platforms: [linux]
     cmds: [bash tools/smoke.sh]
   smoke:debian:
@@ -39,12 +39,6 @@ tasks:
     cmds:
       - docker compose run --rm tooling uv run --no-sync python tools/package.py --debian-only
       - bash tools/smoke.sh debian
-  image:
-    preconditions:
-      - sh: command -v docker
-        msg: 'This host product task requires Docker. Run it on a Docker host; inside the container use task verify or task package.'
-    desc: Build the versioned runtime image from the tested wheelhouse
-    cmds: ['docker build --target runtime --build-arg VERSION={{.VERSION | default "0.0.0"}} -t livingproof-sim-mujoco:{{.VERSION | default "0.0.0"}} .']
   docs:reference:
     desc: Refresh generated command and Task references
     cmds: [bash tools/run-task.sh docs:reference]

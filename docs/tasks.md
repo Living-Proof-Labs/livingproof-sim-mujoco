@@ -43,17 +43,6 @@ commands:
  - bash tools/run-task.sh docs
 ```
 
-### `task image`
-
-```text
-task: image
-
-Build the versioned runtime image from the tested wheelhouse
-
-commands:
- - docker build --target runtime --build-arg VERSION=0.0.0 -t livingproof-sim-mujoco:0.0.0 .
-```
-
 ### `task package`
 
 ```text
@@ -92,7 +81,7 @@ commands:
 ```text
 task: setup
 
-Build the development image and install locked dependencies
+Install locked dependencies in the shared development image
 
 commands:
  - bash tools/run-task.sh setup
@@ -103,7 +92,7 @@ commands:
 ```text
 task: smoke
 
-Test installed Python wheels and the runtime image
+Test installed Python wheels in a clean Python container
 
 commands:
  - bash tools/smoke.sh
@@ -350,18 +339,18 @@ commands:
  - Task: test
 ```
 
-### `task -t Taskfile.runtime.yml docs:browser`
+### `task -t Taskfile.runtime.yml browser:setup`
 
 ```text
-task: docs:browser
+task: browser:setup
 
-Install pinned Chromium in the prepared tooling container
+Install locked Python dependencies in the shared browser container
 
 env:
   UV_PYTHON_DOWNLOADS: "never"
 
 commands:
- - uv run --no-sync playwright install chromium
+ - uv sync --locked --extra media
 ```
 
 ### `task -t Taskfile.runtime.yml docs:reference`
