@@ -21,11 +21,9 @@ a release package. Install the wheel instead, with
 `pip install --no-index --no-deps wheelhouse/*.whl` in a Python 3.12 Linux
 amd64 environment. Do not use sudo for Task.
 
-The workflow reuses collaboration-guidelines v9.10.5 semantic-release to create
-a draft after main verification. It assembles and tests products from that tag,
-attaches all assets to the draft, and then publishes the release automatically
-(`gh release edit --draft=false`), the same way capability-verifier and
-livingproof-capability-report publish theirs. A release is never visible
+The Verify workflow uses the shared Release Action to create a draft after
+main verification. It assembles and tests products from that tag, then uses
+the shared publisher to attach the assets and publish the release. A release is never visible
 without its required tested assets. Required assembly or Python smoke failures
 keep it in draft. Debian build or smoke failures are visible warnings. A
 failed smoke does not attach a Debian package to the release. The candidate
