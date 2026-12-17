@@ -288,7 +288,9 @@ def test_repository_workflows_authenticate_every_main_freshness_read():
     assert 'gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main"' in guard["run"]
     assert SKIP_MESSAGE in guard["run"]
     deploy = next(step for step in job["steps"] if step.get("id") == "deployment")
-    assert deploy["uses"].startswith("actions/deploy-pages@")
+    shared_deploy = "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@"
+    assert deploy["uses"].startswith(shared_deploy)
+    assert not deploy["uses"].startswith("actions/deploy-pages@")
     assert deploy["if"] == "steps.fresh.outputs.deploy == 'true'"
 
 
