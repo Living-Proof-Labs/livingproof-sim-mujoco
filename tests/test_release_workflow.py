@@ -196,7 +196,10 @@ def test_pages_builds_only_after_release_and_checks_uploaded_bytes():
     assert "build-manual@" in steps[build]["uses"]
     assert guard < build
     artifact = steps[-1]["with"]["artifact_name"]
-    assert artifact == "github-pages-previews"
+    assert artifact == "github-pages-previews-${{ github.run_attempt }}"
+    assert steps[-1]["uses"].startswith(
+        "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@"
+    )
     assert steps[0]["with"]["ref"] == "${{ needs.docs-plan.outputs.tag }}"
     # Delivery retry has no release mutation and never needs the writer rerun.
     assert not any("gh release " in run or "git tag " in run for run in runs)
@@ -338,7 +341,7 @@ def test_pages_readback_uses_current_id_and_attempt_name_with_bounded_native_ret
     build = next(s for s in steps if s.get("id") == "build-manual")
     assert "build-manual@" in build["uses"]
     expected_name = "${{ steps.build-manual.outputs.artifact-name }}"
-    assert steps[-1]["with"]["artifact_name"] == "github-pages-previews"
+    assert steps[-1]["with"]["artifact_name"] == "github-pages-previews-${{ github.run_attempt }}"
     guard = _pages_step("Require matching ID and name readback of the exact tar")
     assert (
         steps.index(build)
