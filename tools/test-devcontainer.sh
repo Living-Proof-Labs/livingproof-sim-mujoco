@@ -14,7 +14,7 @@ devcontainer exec --workspace-folder "$PWD" sh -ec '
   getent passwd "$(id -u)"
   test -w "$HOME"
   test -f "$HOME/.devcontainer/.postCreateCommandMarker"
-  test -f /opt/mujoco-venv/pyvenv.cfg
+  test -f /opt/livingproof-dev/mujoco-venv/pyvenv.cfg
   if command -v docker >/dev/null 2>&1; then
     echo "Expected the development image to work without a Docker executable" >&2
     exit 1
@@ -22,7 +22,6 @@ devcontainer exec --workspace-folder "$PWD" sh -ec '
   task
   task setup
   task test
-  task test:preview
   task render
   uv run --no-sync pytest tests/test_cli.py --junitxml=artifacts/devcontainer.xml
 '

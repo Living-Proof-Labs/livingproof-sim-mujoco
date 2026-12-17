@@ -48,9 +48,9 @@ tasks:
   test:docs:
     desc: Verify manual links, assets and browser behavior
     cmds: [uv run --no-sync pytest tests/docs --junitxml=artifacts/docs.xml]
-  docs:browser:
-    desc: Install pinned Chromium in the prepared tooling container
-    cmds: [uv run --no-sync playwright install chromium]
+  browser:setup:
+    desc: Install locked Python dependencies in the shared browser container
+    cmds: [uv sync --locked --extra media]
   preview:
     desc: Render built-in physics playback and serve only its output on port 8000
     cmds:

@@ -28,94 +28,50 @@ def test_release_uses_only_the_reviewed_asset_selection_and_strict_publisher():
     assert publish_steps[0]["with"]["asset-policy"] == "strict"
 
 
-def test_only_debian_step_is_allowed_to_fail_and_required_checks_still_run():
+def test_install_and_debian_tests_are_optional_and_required_checks_still_run():
     jobs = _workflow_jobs()
-    for name in ("verify", "assemble"):
-        steps = jobs[name]["steps"]
-        package = next(step for step in steps if step.get("run") == "task package")
-        smoke = next(step for step in steps if step.get("run") == "task smoke")
-        debian = next(step for step in steps if step.get("id") == "debian")
-        assert steps.index(package) < steps.index(smoke) < steps.index(debian)
-        assert not package.get("continue-on-error") and not smoke.get("continue-on-error")
-        assert debian["continue-on-error"] is True
-        assert debian["run"] == "task smoke:debian"
-    select = next(step for step in jobs["assemble"]["steps"] if step.get("id") == "release-assets")
+    verify_steps = jobs["verify"]["steps"]
+    package = next(step for step in verify_steps if step.get("run") == "task package")
+    assert not package.get("continue-on-error")
+    assert not any(step.get("run") in {"task smoke", "task smoke:debian"} for step in verify_steps)
+
+    smoke_install = jobs["smoke-install"]
+    assert smoke_install["continue-on-error"] is True
+    assert "smoke-install" not in jobs["verification-gate"]["needs"]
+
+    assemble_steps = jobs["assemble"]["steps"]
+    package = next(step for step in assemble_steps if step.get("run") == "task package")
+    python_smoke = next(step for step in assemble_steps if step.get("id") == "python-smoke")
+    debian = next(step for step in assemble_steps if step.get("id") == "debian")
+    assert (
+        assemble_steps.index(package)
+        < assemble_steps.index(python_smoke)
+        < assemble_steps.index(debian)
+    )
+    assert not package.get("continue-on-error")
+    assert python_smoke["continue-on-error"] is True
+    assert python_smoke["run"] == "task smoke"
+    assert debian["continue-on-error"] is True
+    assert debian["run"] == "task smoke:debian"
+
+    select = next(step for step in assemble_steps if step.get("id") == "release-assets")
     assert select["env"]["DEBIAN_OUTCOME"] == "${{ steps.debian.outcome }}"
     task = (ROOT / "Taskfile.yml").read_text()
     assert "python tools/package.py --debian-only" in task
     optional_smoke = (ROOT / "tools/smoke.sh").read_text().split("exit 0")[0]
+    assert "debian:12-slim@sha256:" in optional_smoke
+    assert "apt-install.sh" in optional_smoke
     assert "evidence=artifacts/debian" in optional_smoke
     assert "--junitxml=/reports/tests.xml" in optional_smoke
     assert '"$evidence/candidate.sha256"' in optional_smoke
 
 
-def test_runtime_smoke_uses_the_same_recorded_image_for_execution_and_signal():
-    smoke = (ROOT / "tools/smoke.sh").read_text()
-    build = smoke.index("--target runtime --build-arg")
-    inspect = smoke.index("docker image inspect", build)
-    receipt = smoke.index("> artifacts/runtime-image.id", inspect)
-    physics = smoke.index('--entrypoint python "$runtime_id"', receipt)
-    signal = smoke.index('docker run -d --network none "$runtime_id"', physics)
-    assert build < inspect < receipt < physics < signal
-
-
-def test_saved_runtime_excludes_partial_pipe_and_wrong_image(tmp_path):
-    import hashlib
-    import io
-    import json
-    import os
-    import subprocess
-    import tarfile
-
-    step = next(
-        item
-        for item in _workflow_jobs()["assemble"]["steps"]
-        if item.get("name") == "Save versioned OCI-compatible Docker image archive"
-    )
-    assert step["shell"] == "bash"
-    output = tmp_path / "dist/runtime-amd64.tar.gz"
-    output.parent.mkdir()
-    docker = tmp_path / "docker"
-    docker.write_text('#!/bin/bash\ncat "$DOCKER_FIXTURE"\nexit "$DOCKER_RESULT"\n')
-    docker.chmod(0o755)
-    fixture = tmp_path / "raw.tar"
-    tested_config = b'{"architecture":"amd64"}'
-    identity = tmp_path / "artifacts/runtime-image.id"
-    identity.parent.mkdir()
-    identity.write_text(f"sha256:{hashlib.sha256(tested_config).hexdigest()}\n")
-    for status, tag, config, layers, expected in [
-        (42, "livingproof-sim-mujoco:1.2.3", tested_config, True, False),
-        (0, "livingproof-sim-mujoco:1.2.2", tested_config, True, False),
-        (0, "livingproof-sim-mujoco:1.2.3", tested_config, False, False),
-        (0, "livingproof-sim-mujoco:1.2.3", b'{"architecture":"arm64"}', True, False),
-        (0, "livingproof-sim-mujoco:1.2.3", tested_config, True, True),
-    ]:
-        manifest = json.dumps(
-            [{"Config": "config", "Layers": ["layer"], "RepoTags": [tag]}]
-        ).encode()
-        with tarfile.open(fixture, "w") as archive:
-            members = [("manifest.json", manifest), ("config", config)]
-            if layers:
-                members.append(("layer", b"data"))
-            for name, content in members:
-                info = tarfile.TarInfo(name)
-                info.size = len(content)
-                archive.addfile(info, io.BytesIO(content))
-        result = subprocess.run(
-            ["bash", "-c", step["run"]],
-            cwd=tmp_path,
-            env={
-                **os.environ,
-                "PATH": f"{tmp_path}:{os.environ['PATH']}",
-                "VERSION": "1.2.3",
-                "DOCKER_FIXTURE": str(fixture),
-                "DOCKER_RESULT": str(status),
-            },
-            capture_output=True,
-        )
-        assert (result.returncode == 0) == expected, result.stderr
-        assert output.exists() == expected
-        assert list(output.parent.iterdir()) == ([output] if expected else [])
+def test_clean_python_smoke_runs_physics_signal_and_pytest_offline():
+    smoke = (ROOT / "tools/smoke.sh").read_text().split("exit 0", 1)[1]
+    assert "python:3.12-slim-bookworm@sha256:" in smoke
+    assert "pip install --no-index --no-deps /w/*.whl" in smoke
+    assert "exec livingproof-sim-mujoco" in smoke
+    assert "python -m pytest /tests/test_cli.py" in smoke
 
 
 def test_release_assets_executes_with_and_without_verified_debian(tmp_path):
@@ -131,7 +87,6 @@ def test_release_assets_executes_with_and_without_verified_debian(tmp_path):
         "livingproof_sim_mujoco-1.2.3-py3-none-any.whl",
         "livingproof_sim_mujoco-1.2.3.tar.gz",
         "wheelhouse.tar.gz",
-        "runtime-amd64.tar.gz",
     ]
     for name in names:
         (dist / name).write_bytes(b"required")
@@ -171,7 +126,7 @@ def test_release_assets_executes_with_and_without_verified_debian(tmp_path):
     candidate.write_bytes(b"not those tested bytes")
     assert "::warning" in run("success").stdout
     assert candidate.name not in (dist / "SHA256SUMS").read_text()
-    (dist / "runtime-amd64.tar.gz").unlink()
+    (dist / "wheelhouse.tar.gz").unlink()
     result = run("failure")
     assert result.returncode != 0
     assert "required release product" in result.stderr

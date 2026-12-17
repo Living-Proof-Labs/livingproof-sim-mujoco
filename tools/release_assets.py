@@ -29,7 +29,6 @@ def select_assets(dist: Path, receipt: Path, debian_outcome: str) -> list[Path]:
         wheel,
         sdist,
         product(dist, "wheelhouse.tar.gz"),
-        product(dist, "runtime-amd64.tar.gz"),
     ]
 
     version = wheel.name.split("-")[1].replace(".dev", "~dev")
