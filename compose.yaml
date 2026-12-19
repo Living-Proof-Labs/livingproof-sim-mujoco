@@ -1,6 +1,6 @@
 services:
   tooling:
-    image: ghcr.io/living-proof-labs/livingproof:17.3.4-development@sha256:97123aa878ecbd93bdf801c912e90166924ff5faab6b7014afa230a98c364d67
+    image: ghcr.io/living-proof-labs/livingproof:17.4.0-development@sha256:1e7cdfcd0a04691678ee810ba5392db9bc931c06001d734c10bd31640e927c7f
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     working_dir: /workspace/mujoco
     environment:
@@ -43,7 +43,7 @@ services:
   # (tools/check-archives.sh, tools/run-packaging.sh) and runs the real physics proof on each
   # architecture. Renovate keeps this pin on the latest released image.
   packaging:
-    image: ghcr.io/living-proof-labs/livingproof:17.3.4-development@sha256:97123aa878ecbd93bdf801c912e90166924ff5faab6b7014afa230a98c364d67
+    image: ghcr.io/living-proof-labs/livingproof:17.4.0-development@sha256:1e7cdfcd0a04691678ee810ba5392db9bc931c06001d734c10bd31640e927c7f
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     working_dir: /workspace/mujoco
     environment:
