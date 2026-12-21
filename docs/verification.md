@@ -103,7 +103,9 @@ and ownership guidance. Existing published page paths and fragments remain;
 common navigation and generated Task reference are additive. Initial publication
 cleanup from issue #3 is reconciled here, with no separate cleanup PR.
 Task reference generation uses only the two reviewed local Taskfiles and native
-Task 3.54.0 listing/summary commands. The release workflow remains pinned to v4.3.0.
+Task listing/summary commands. The tooling image uses Task 3.54.0 and the
+browser image uses 3.55.0; both must reproduce the same checked-in reference.
+The release workflow remains pinned to v4.3.0.
 No public library API or capability contract is introduced; those references are
 inapplicable. Line coverage remains unmeasured. A private security route is an
 explicit gap, not an invented destination.

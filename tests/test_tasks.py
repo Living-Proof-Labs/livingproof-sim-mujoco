@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -41,6 +42,39 @@ def test_bare_task_lists_commands_without_docker(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "preview" in result.stdout
     assert "setup" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "version,supported",
+    [("3.54.0", True), ("3.55.0", True), ("3.55.01", False)],
+)
+def test_task_reference_checks_reviewed_versions(tmp_path, version, supported):
+    """The tooling and browser Task versions are exact, not substring matches."""
+    real_task = shutil.which("task")
+    assert real_task is not None
+    task = tmp_path / "task"
+    task.write_text(
+        "#!/bin/sh\n"
+        'if [ "$2" = "--version" ]; then printf "%s\\n" "$TASK_TEST_VERSION"; '
+        'else exec "$REAL_TASK" "$@"; fi\n'
+    )
+    task.chmod(0o755)
+    result = subprocess.run(
+        [sys.executable, "tools/task_reference.py", "--check"],
+        env={
+            **os.environ,
+            "PATH": f"{tmp_path}:{os.environ['PATH']}",
+            "REAL_TASK": real_task,
+            "TASK_TEST_VERSION": version,
+        },
+        capture_output=True,
+        text=True,
+    )
+    if supported:
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode != 0
+        assert f"found {version}" in result.stderr
 
 
 def test_devcontainer_exposes_view_port_without_public_visibility():
