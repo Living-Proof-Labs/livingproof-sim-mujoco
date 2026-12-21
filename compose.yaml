@@ -1,6 +1,6 @@
 services:
   tooling:
-    image: ghcr.io/living-proof-labs/livingproof:17.8.11-development@sha256:b1f99ff57c38f670183fe5822083508903df26a999c6f478d573b373018eb42d
+    image: ghcr.io/living-proof-labs/livingproof:17.8.16-development@sha256:31d8cbef622aa0285fe63c740bb98e09741b3b6b017bf426a1a8e17e2312d521
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     working_dir: /workspace/mujoco
     environment:
@@ -22,7 +22,7 @@ services:
       - .:/workspace/mujoco
       - mujoco-dev:/opt/livingproof-dev
   browser:
-    image: ghcr.io/living-proof-labs/browser-development:1.0.2@sha256:b1e44b22428f05864417893a7cd887f7aaa8f7e6422c3fc2cee9f9617023c343
+    image: ghcr.io/living-proof-labs/browser-development:1.0.3@sha256:0eac858b6dc0cfeb6217e2337e079aa5dfd0d0e285c55e566a3c46cf87acecbc
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     working_dir: /workspace/mujoco
     environment:
@@ -43,7 +43,7 @@ services:
   # (tools/check-archives.sh, tools/run-packaging.sh) and runs the real physics proof on each
   # architecture. Renovate keeps this pin on the latest released image.
   packaging:
-    image: ghcr.io/living-proof-labs/livingproof:17.8.11-development@sha256:b1f99ff57c38f670183fe5822083508903df26a999c6f478d573b373018eb42d
+    image: ghcr.io/living-proof-labs/livingproof:17.8.16-development@sha256:31d8cbef622aa0285fe63c740bb98e09741b3b6b017bf426a1a8e17e2312d521
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     working_dir: /workspace/mujoco
     environment:
