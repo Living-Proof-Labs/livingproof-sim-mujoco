@@ -15,6 +15,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@b6f2c29ff145afb7d590ea05f115431cbaac4945 # v2.8.2
+      - uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@cdce4062150763a88dc59ab2452b22dccff50153 # v2.8.3
         with:
           mode: preview

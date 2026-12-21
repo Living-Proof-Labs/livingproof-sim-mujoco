@@ -252,7 +252,7 @@ jobs:
           python3 artifacts/guard/tools/released_manual.py
           rm -rf artifacts/guard
       - id: build-manual
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@b6f2c29ff145afb7d590ea05f115431cbaac4945 # v2.8.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@cdce4062150763a88dc59ab2452b22dccff50153 # v2.8.3
         with:
           mode: release
           version: ${{ env.VERSION }}
@@ -340,13 +340,13 @@ jobs:
           test -f "$RUNNER_TEMP/release-manual/index.html"
       - name: Assemble the release manual with open PR previews
         if: steps.fresh.outputs.deploy == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@b6f2c29ff145afb7d590ea05f115431cbaac4945 # v2.8.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@cdce4062150763a88dc59ab2452b22dccff50153 # v2.8.3
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: manual.yml
           output-dir: ${{ runner.temp }}/combined-site
           artifact-name: github-pages-previews-${{ github.run_attempt }}
-      - uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@b6f2c29ff145afb7d590ea05f115431cbaac4945 # v2.8.2
+      - uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@cdce4062150763a88dc59ab2452b22dccff50153 # v2.8.3
         id: deployment
         if: steps.fresh.outputs.deploy == 'true'
         with:
