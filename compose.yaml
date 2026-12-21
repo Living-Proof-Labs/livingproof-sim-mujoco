@@ -22,7 +22,7 @@ services:
       - .:/workspace/mujoco
       - mujoco-dev:/opt/livingproof-dev
   browser:
-    image: ghcr.io/living-proof-labs/browser-development:1.0.1@sha256:e46c0db78312c2e71906148907dcbbc94abad9901c804652422eaa40bb060048
+    image: ghcr.io/living-proof-labs/browser-development:1.0.2@sha256:b1e44b22428f05864417893a7cd887f7aaa8f7e6422c3fc2cee9f9617023c343
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     working_dir: /workspace/mujoco
     environment:
