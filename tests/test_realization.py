@@ -240,8 +240,8 @@ def test_places_and_yaws_read_back_as_the_spec_says(world):
     "edit,feature",
     [
         (
-            lambda w: w.update(format="livingproof-world/0.4"),
-            "world format 'livingproof-world/0.4'",
+            lambda w: w.update(format="livingproof-world/0.5"),
+            "world format 'livingproof-world/0.5'",
         ),
         (lambda w: w.update(lights=[]), "top-level field 'lights'"),
         (lambda w: w["geometry"][1].update(type="mesh"), "geometry 'wall-left' type 'mesh'"),

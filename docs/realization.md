@@ -57,9 +57,18 @@ Realizations today: `hallway-open` 0.1.0 (`livingproof-world/0.1`), `hallway-ope
 
 `world.json` box geometry is copied verbatim into MJCF geoms. Named places become sites:
 segments as a reference site plus `name/0` and `name/1`, polylines as `name/i`, a region as a
-flat box site, and poses as sites whose quaternion encodes the yaw. Formats
-`livingproof-world/0.1`, `0.2` and `0.3` map the same way; a 0.3 `traversals` list must name
-existing places.
+flat box site, and poses as sites whose quaternion encodes the yaw. Formats `livingproof-world/0.1`, `0.2` and `0.3` map the same way; a 0.3 `traversals`
+list must name existing places.
+
+Format `livingproof-world/0.4` adds terrain and hazard geometry roles (`threshold`,
+`coaming`, `obstacle`, `step`, pitched `ramp` boxes with `axis`/`pitch_deg`, and
+stepped `ramp` staircases with `axis`/`steps`/`uphill`) and optional `z` elevation on
+`region` places. Pitched ramps are translated into rotated MuJoCo box geoms matching
+`livingproof-world/0.4` corner coordinates; stepped ramps expand into `<name>-step-<k>`
+box geoms whose contacts map back to the declared world geometry `<name>` in
+`values["contacts"]`, keeping obstacle, coaming, threshold, step, and ramp contacts
+separate from `wall` contacts. Use `realization.default_realization(...)` for the canonical
+pinned MuJoCo settings on `livingproof-world/0.4` worlds.
 
 Floor geoms are opaque and wall geoms translucent (alpha 0.45), so the trial screencast shows
 the robot through a wall. Colour is visual only and never changes collisions.

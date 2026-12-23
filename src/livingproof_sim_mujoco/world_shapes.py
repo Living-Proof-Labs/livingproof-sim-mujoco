@@ -29,12 +29,29 @@ def require_string(value: Any, label: str) -> str:
     return value
 
 
+def require_non_empty_string(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value:
+        raise WorldShapeError(f"{label} must be a non-empty string")
+    return value
+
+
 def require_number(value: Any, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise WorldShapeError(f"{label} must be a number")
     if not math.isfinite(value):
         raise WorldShapeError(f"{label} must be a finite number")
     return float(value)
+
+
+def require_interval(value: Any, label: str) -> tuple[float, float]:
+    """A list of 2 finite numbers with value[0] < value[1]."""
+    if not isinstance(value, list) or len(value) != 2:
+        raise WorldShapeError(f"{label} must be a list of 2 numbers")
+    lo = require_number(value[0], f"{label}[0]")
+    hi = require_number(value[1], f"{label}[1]")
+    if lo >= hi:
+        raise WorldShapeError(f"{label} must be strictly increasing")
+    return lo, hi
 
 
 def vector3(value: Any, label: str, *, positive: bool = False) -> list[float]:
