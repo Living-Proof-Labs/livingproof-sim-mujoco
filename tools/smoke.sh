@@ -11,7 +11,7 @@ if [[ ${1:-python} == debian ]]; then
     candidates=(dist/debian-candidate/*.deb)
     [[ ${#candidates[@]} == 1 && -f ${candidates[0]} && ! -L ${candidates[0]} ]]
     before=$(sha256sum -- "${candidates[0]}")
-    debian_image="debian:12-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+    debian_image="ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
     deb_name=$(basename "${candidates[0]}")
     installer=$(docker create -v "$PWD/dist/debian-candidate:/packages:ro" -v "$PWD/tools/apt-install.sh:/apt-install.sh:ro" "$debian_image" sh -ec 'sh /apt-install.sh --no-install-recommends "/packages/$1" python3-pytest' sh "$deb_name")
     trap 'docker rm -f "$installer" >/dev/null 2>&1 || true' EXIT

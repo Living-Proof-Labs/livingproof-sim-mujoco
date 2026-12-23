@@ -15,9 +15,11 @@ this package implements requires Python 3.12.
 `task package` builds the wheel, source archive and offline wheelhouse.
 `task smoke` installs the Python product in a clean Python container and
 exercises real physics. After packaging, `task smoke:debian` still builds and
-smoke-tests a Debian candidate. That candidate depends on Python 3.12. Debian 12
-ships Python 3.11, so the candidate does not install there. This manual does
-not offer that candidate as a release package. Install the wheel instead, with
+smoke-tests a `.deb` candidate on Ubuntu 24.04, which ships Python 3.12 to
+match the package's `python3 (>= 3.12), python3 (<< 3.13)` dependency. Debian 12
+ships Python 3.11 and Debian 13 ships Python 3.13, so the candidate does not
+install there. This manual does not offer that candidate as a primary release
+package. Install the wheel instead, with
 `pip install --no-index --no-deps wheelhouse/*.whl` in a Python 3.12 Linux
 amd64 environment. Do not use sudo for Task.
 
@@ -25,8 +27,8 @@ The Verify workflow uses the shared Release Action to create a draft after
 main verification. It assembles and tests products from that tag, then uses
 the shared publisher to attach the assets and publish the release. A release is never visible
 without its required tested assets. Required assembly failures keep it in draft.
-Python install proof and Debian build or smoke failures are optional warnings.
-A failed smoke does not attach a Debian package to the release. The candidate
+Python install proof and `.deb` build or smoke failures are optional warnings.
+A failed smoke does not attach a `.deb` package to the release. The candidate
 remains a build of the packaging code, not an install path for Debian 12.
 The publisher refuses extra or changed assets in an existing draft. After a
 partial upload, investigate any asset-set mismatch before retrying; do not
