@@ -49,6 +49,15 @@ Translation refuses, before building any model:
   the expected and the received id, version and format;
 - a world id and version with no realization: `UNSUPPORTED: <world> <version>: no MuJoCo realization`.
 
+A `livingproof-world/0.4` spec whose id and version have no shipped
+realization file is not refused: `resolve_realization` builds it through the generic default
+realization (`default_realization`, the canonical pinned MuJoCo settings). A shipped
+realization file always wins for the world it declares. This covers every valid 0.4 world,
+including Phase A (`hallway-open` 0.3.0-0.8.0) and Phase B (`stairs-straight`,
+`ramp-ada`, `ramp-industrial`, `floor-uneven` 0.1.0) from livingproof-worlds 2.5.0,
+without a per-version file. The 0.4 format checks still apply, so an invalid 0.4 spec is
+UNSUPPORTED. A spec in formats 0.1-0.3 with no shipped realization stays UNSUPPORTED.
+
 Realizations today: `hallway-open` 0.1.0 (`livingproof-world/0.1`), `hallway-open` 0.2.0
 (`livingproof-world/0.1`), `hallway-corner` 0.1.0 (`livingproof-world/0.2`), and `hallway-corner`
 0.2.0 and 0.3.0 (`livingproof-world/0.3`).
