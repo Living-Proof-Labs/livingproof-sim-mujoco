@@ -180,6 +180,23 @@ def load_realization(world_id: str, world_version: str, *, root: Path | None = N
     )
 
 
+def resolve_realization(world: object, world_id: str, world_version: str) -> dict:
+    """The shipped realization for the named world, else the generic 0.4 one.
+
+    A shipped ``realizations/<id>-<version>.mujoco.json`` always wins. When none declares
+    the named world and the caller's spec is ``livingproof-world/0.4``, the world builds
+    through ``default_realization`` (the canonical pinned MuJoCo settings), so every valid
+    0.4 spec is realized without a per-version file. Any other spec with no shipped
+    realization stays UNSUPPORTED.
+    """
+    try:
+        return load_realization(world_id, world_version)
+    except Unsupported:
+        if isinstance(world, dict) and world.get("format") == FORMAT_04:
+            return default_realization(world_id, world_version, world_format=FORMAT_04)
+        raise
+
+
 def require_match(world: dict, realization: dict, *, world_id: str, world_version: str) -> None:
     """Refuse a spec the caller did not name, or one the realization does not declare."""
     received = (world.get("id"), world.get("content_version"), world.get("format"))
@@ -732,13 +749,15 @@ def to_mjcf(
     caller parsed and is recorded in the model as custom text ``livingproof:world``.
     It is the caller's claim: only its shape is checked here, never that it matches ``world``.
     ``realization`` defaults to the one that declares ``world_id`` and
-    ``world_version``. A spec that does not match is refused before any model is
+    ``world_version``; a ``livingproof-world/0.4`` spec with no shipped realization
+    builds through the generic default realization (see ``resolve_realization``).
+    A spec that does not match is refused before any model is
     built. Geometry is copied verbatim; places become sites.
     """
     if not isinstance(sha256, str) or SHA256.fullmatch(sha256) is None:
         raise ValueError(f"sha256 must be 64 lowercase hex characters, got {sha256!r}")
     if realization is None:
-        realization = load_realization(world_id, world_version)
+        realization = resolve_realization(world, world_id, world_version)
     require_match(world, realization, world_id=world_id, world_version=world_version)
     supported(world)
     extension = realization
