@@ -372,7 +372,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-boundary.outputs.release-needed == 'true'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.24
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.25
     with:
       draft-release: true
   assemble:
@@ -443,7 +443,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@b9bf3a65df2edfc8431492a0cb486e61b234a8f3 # v1.3.21
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@4897f7d5d774ea2b04b699b3ef89c17b020e1657 # v1.4.0
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
