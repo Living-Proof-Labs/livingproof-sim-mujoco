@@ -59,7 +59,7 @@ def test_install_and_debian_tests_are_optional_and_required_checks_still_run():
     task = (ROOT / "Taskfile.yml").read_text()
     assert "python tools/package.py --debian-only" in task
     optional_smoke = (ROOT / "tools/smoke.sh").read_text().split("exit 0")[0]
-    assert "debian:12-slim@sha256:" in optional_smoke
+    assert "ubuntu:24.04@sha256:" in optional_smoke
     assert "apt-install.sh" in optional_smoke
     assert "evidence=artifacts/debian" in optional_smoke
     assert "--junitxml=/reports/tests.xml" in optional_smoke

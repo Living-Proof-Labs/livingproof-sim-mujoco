@@ -170,7 +170,7 @@ commands:
 ```text
 task: smoke:debian
 
-Build and test a Debian 12 amd64 candidate from the prepared wheelhouse
+Build and test an amd64 .deb candidate on Ubuntu 24.04 from the prepared wheelhouse
 
 commands:
  - docker compose run --rm tooling uv run --no-sync python tools/package.py --debian-only
