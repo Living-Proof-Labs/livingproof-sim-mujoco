@@ -75,7 +75,7 @@ class MujocoSimulator:
         # True when setup's robot_model is installed. It then wins over every robot's own model.
         self._setup_has_robot_model = False
         self._base_body = _PROBE_BODY
-        self._world_geoms: frozenset[str] = frozenset()
+        self._world_geoms: dict[str, str] = {}
         self._control_dt_s = DEFAULT_CONTROL_DT_S
         self._period_steps = 1
         self._actuators: dict[str, int] = {}
@@ -84,8 +84,8 @@ class MujocoSimulator:
         self._targets: dict[str, float] = {}
         self._media_dir: Path | None = None
         self._start_name: str | None = None
-        # The base pose (x, y, yaw in degrees) of the setup config's `start` place, or None.
-        self._start: tuple[float, float, float] | None = None
+        # The base pose (x, y, z, yaw in degrees) of the setup config's `start` place, or None.
+        self._start: tuple[float, float, float, float] | None = None
 
     def setup(self, config: dict[str, Any]) -> None:
         """Compile ``config['world']`` and, when given, spawn ``config['robot_model']``.
@@ -192,7 +192,7 @@ class MujocoSimulator:
         self._data = mujoco.MjData(model)
         self._robot_model = robot_model
         self._base_body = _PROBE_BODY if robot_model is None else robot_model["base_body"]
-        self._world_geoms = frozenset(item["name"] for item in spec["geometry"])
+        self._world_geoms = realization.geom_world_names(spec)
         self._start = start_pose
         self._start_name = start
         self._control_dt_s = control_dt_s
@@ -348,7 +348,7 @@ class MujocoSimulator:
                 names.append(name)
             if sum(name in self._world_geoms for name in names) != 1:
                 continue
-            geom_a, geom_b = sorted(names)
+            geom_a, geom_b = sorted(self._world_geoms.get(name, name) for name in names)
             found.append({"geom_a": geom_a, "geom_b": geom_b, "depth": -float(contact.dist)})
         found.sort(key=lambda item: (item["geom_a"], item["geom_b"], item["depth"]))
         return found
@@ -399,8 +399,8 @@ def _start_pose(
     model: mujoco.MjModel,
     robot_model: dict[str, Any] | None,
     start: str | None,
-) -> tuple[float, float, float] | None:
-    """The (x, y, yaw degrees) of the pose place ``start``, checked against the compiled model.
+) -> tuple[float, float, float, float] | None:
+    """The (x, y, z, yaw degrees) of the pose place ``start``, checked against the compiled model.
 
     ``None`` for no start place. Refused with ``ContractValidationError`` (key ``start``)
     when the world has no pose place of that name, or when the base cannot be moved there:
@@ -424,9 +424,11 @@ def _start_pose(
         raise ContractValidationError(
             f"setup config 'start' {start!r} is not a pose place in the world.", key="start"
         )
-    x, y = float(place["position"][0]), float(place["position"][1])
+    x = float(place["position"][0])
+    y = float(place["position"][1])
+    z = float(place["position"][2])
     if robot_model is None:
-        return x, y, 0.0
+        return x, y, z, 0.0
     body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, robot_model["base_body"])
     first = int(model.body_jntadr[body])
     if int(model.body_jntnum[body]) < 1 or int(model.jnt_type[first]) != int(
@@ -437,18 +439,23 @@ def _start_pose(
             "has no free joint to place.",
             key="start",
         )
-    return x, y, float(place["yaw_deg"])
+    return x, y, z, float(place["yaw_deg"])
 
 
 def _place_base(
-    model: mujoco.MjModel, data: mujoco.MjData, base_body: str, pose: tuple[float, float, float]
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    base_body: str,
+    pose: tuple[float, float, float, float],
 ) -> None:
-    """Move the base to the start place after a reset: x and y and yaw, never the height.
+    """Move the base to the start place after a reset: x, y, yaw, and any surface z offset.
 
-    The reset (the keyframe, or the model's default state) already holds the joint pose and
-    the base height. A robot's yaw turns the base orientation it has; the probe only slides.
+    The reset (the keyframe, or the model's default state) holds the joint pose and the
+    standing base height above a z = 0 floor. For an elevated pose place (z > 0, such as a
+    livingproof-world/0.4 landing or ramp top), z is added to that standing height. A
+    robot's yaw turns the base orientation it has; the probe only slides.
     """
-    x, y, yaw_deg = pose
+    x, y, z, yaw_deg = pose
     body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, base_body)
     if body >= 0 and int(model.body_jntnum[body]) >= 1:
         joint = int(model.body_jntadr[body])
@@ -456,6 +463,8 @@ def _place_base(
             address = int(model.jnt_qposadr[joint])
             data.qpos[address] = x
             data.qpos[address + 1] = y
+            if z != 0.0:
+                data.qpos[address + 2] = float(data.qpos[address + 2]) + z
             turned = np.zeros(4)
             mujoco.mju_mulQuat(
                 turned,
@@ -464,7 +473,9 @@ def _place_base(
             )
             data.qpos[address + 3 : address + 7] = turned
             return
-    for axis, value in (("probe-x", x), ("probe-y", y)):
+    for axis, value in (("probe-x", x), ("probe-y", y), ("probe-z", z)):
+        if axis == "probe-z" and value == 0.0:
+            continue
         joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, axis)
         if joint >= 0:
             data.qpos[int(model.jnt_qposadr[joint])] = value
