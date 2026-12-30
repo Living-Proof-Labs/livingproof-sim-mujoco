@@ -109,3 +109,31 @@ The release workflow remains pinned to v4.3.0.
 No public library API or capability contract is introduced; those references are
 inapplicable. Line coverage remains unmeasured. A private security route is an
 explicit gap, not an invented destination.
+
+## Origin scenario verification
+
+`.github/workflows/scenarios.yml` (`MuJoCo scenario verification`) runs fresh
+origin trials with `verify-action` against the candidate `livingproof-sim-mujoco`
+wheel overlaid onto a digest-pinned `ghcr.io/living-proof-labs/livingproof`
+image, then stages the results with `livingproof-results-github-actions` and
+assembles the static interactive report (including WebM video replays) with
+`report-action`.
+
+It runs two granular packaged scenarios for Unitree Go1 (`walk-hallway` and
+`walk-hallway-doorway-90cm`) using only the Run Integrity
+(`scenarios/run-integrity-evaluator.json`) and Scenario
+(`scenarios/scenario-evaluator.json`) evaluators. It does not run AI Agent or
+human-review evaluators and does not copy runs from downstream repositories.
+
+`tools/verify_scenario_report.py` checks `index.html`, `index.json`, `.nojekyll`,
+`evaluators/views.json`, provenance (`simulator.name == "mujoco"`, overlaid wheel
+version, commit, robot), the exact two-evaluator set, readable observation MCAP
+files with finite `base_pose` samples, and non-empty WebM replays.
+
+Pull-request runs upload `pr-preview-reports`, which `manual-previews.yml`
+publishes under `pr/<number>/reports/` beside the pull-request manual preview.
+Automatic pull-request runs trigger only when the `paths:` filter in
+`scenarios.yml` matches; other pull requests show the placeholder message until
+`scenarios.yml` is dispatched manually. Manual `workflow_dispatch` runs on
+`main` populate `reports/` on the published GitHub Pages site, and release
+deployments in `verify.yml` preserve that overlay.

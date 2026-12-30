@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: Apache-2.0
+# Runs granular origin MuJoCo scenario trials (walk-hallway and doorway) against
+# the candidate livingproof-sim-mujoco wheel overlaid onto the digest-pinned
+# Living Proof image, using only Run Integrity and Scenario evaluators, and
+# assembles the static verification report with video replays via report-action (#456).
+name: MuJoCo scenario verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      image-ref:
+        description: >-
+          Optional digest-pinned livingproof image reference
+          (ghcr.io/<repo>:<x.y.z>@sha256:<64-hex>). Defaults to DEFAULT_IMAGE_REF.
+        required: false
+        type: string
+        default: ''
+  pull_request:
+    paths:
+      - '.github/workflows/scenarios.yml'
+      - 'scenarios/**'
+      - 'tools/verify_scenario_report.py'
+      - 'src/livingproof_sim_mujoco/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'hatch_build.py'
+
+concurrency:
+  group: mujoco-scenarios-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # Multi-arch (linux/amd64 and linux/arm64) livingproof image.
+  DEFAULT_IMAGE_REF: ghcr.io/living-proof-labs/livingproof:17.9.29@sha256:14d3dbb6f8fa74069354673b5346602298253c6a7e95e1958f07da16e2f83626
+  ROBOT: go1
+
+jobs:
+  scenarios:
+    name: MuJoCo origin scenarios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+
+      - name: Build and checksum the MuJoCo simulator wheel
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv build --wheel --out-dir "$RUNNER_TEMP/mujoco-wheel"
+          (cd "$RUNNER_TEMP/mujoco-wheel" && sha256sum *.whl > SHA256SUMS)
+          sha256sum "$RUNNER_TEMP/mujoco-wheel"/*.whl
+
+      - name: Select the requested Living Proof image
+        id: choose-image
+        shell: bash
+        env:
+          REQUESTED_IMAGE: ${{ github.event.inputs.image-ref }}
+        run: |
+          set -euo pipefail
+          requested="${REQUESTED_IMAGE:-}"
+          requested="${requested#"${requested%%[![:space:]]*}"}"
+          requested="${requested%"${requested##*[![:space:]]}"}"
+          ref="${requested:-$DEFAULT_IMAGE_REF}"
+          if [[ ! "$ref" =~ ^ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::image-ref must be a digest-pinned ghcr.io/living-proof-labs/livingproof:<x.y.z>@sha256:<64-hex> reference." >&2
+            exit 1
+          fi
+          echo "image-ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Pull the selected livingproof image
+        id: base-image
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@2eb39991b7e48c32b902124ec6b1a713b8331c68 # v17.9.29
+        with:
+          step: load-image
+          image-ref: ${{ steps.choose-image.outputs.image-ref }}
+
+      - name: Overlay the candidate MuJoCo wheel onto the image
+        id: image
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@2eb39991b7e48c32b902124ec6b1a713b8331c68 # v17.9.29
+        with:
+          step: prepare-image
+          base-image: ${{ steps.base-image.outputs.image }}
+          wheel-dir: ${{ runner.temp }}/mujoco-wheel
+          post-install: |
+            /opt/livingproof/bin/python -c "import av, mujoco; from livingproof_sim import ControlledSimulator, load_sim; sim = load_sim('mujoco'); assert type(sim).__name__ == 'MujocoSimulator'; assert isinstance(sim, ControlledSimulator)"
+            /opt/livingproof/bin/pip check
+
+      - name: Put the overlaid image command first on PATH
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@2eb39991b7e48c32b902124ec6b1a713b8331c68 # v17.9.29
+        with:
+          step: setup-shim
+          image: ${{ steps.image.outputs.image }}
+
+      - name: Require mujoco simulator in the overlaid image
+        id: descriptor
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@2eb39991b7e48c32b902124ec6b1a713b8331c68 # v17.9.29
+        with:
+          step: check-image
+          image: ${{ steps.image.outputs.image }}
+          mock: pass
+          sim: mujoco
+
+      - name: Run walk-hallway with verify-action
+        id: verify-hallway
+        uses: Living-Proof-Labs/verify-action@71b0e4a24060ef405b2f87d6c7dac1fcf597c34d # v2.0.26
+        with:
+          config: packaged:go1/walk-hallway
+          output: ${{ runner.temp }}/mujoco-results
+          evaluators: scenarios/run-integrity-evaluator.json scenarios/scenario-evaluator.json
+          robot: ${{ env.ROBOT }}
+          sim: mujoco
+          media: 'true'
+          commit: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Run walk-hallway-doorway-90cm with verify-action
+        id: verify-doorway
+        uses: Living-Proof-Labs/verify-action@71b0e4a24060ef405b2f87d6c7dac1fcf597c34d # v2.0.26
+        with:
+          config: packaged:go1/walk-hallway-doorway-90cm
+          output: ${{ runner.temp }}/mujoco-results
+          evaluators: scenarios/run-integrity-evaluator.json scenarios/scenario-evaluator.json
+          robot: ${{ env.ROBOT }}
+          sim: mujoco
+          media: 'true'
+          commit: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Stage and upload origin results
+        id: results
+        uses: Living-Proof-Labs/livingproof-results-github-actions@dbc24b6116dd6cd2691878e3076e75106e339524 # v4.8.16
+        with:
+          source: ${{ runner.temp }}/mujoco-results
+          artifact-name: mujoco-origin-results-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+
+      - name: Assemble origin MuJoCo scenario report
+        id: report
+        uses: Living-Proof-Labs/report-action@150649654bdec0b579efdca369d587ecbe1abfe6 # v1.10.20
+        with:
+          target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
+          output: ${{ runner.temp }}/pr-preview-reports
+          artifact-name: mujoco-origin-report-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Verify report artifacts, video replays, and evaluator set
+        shell: bash
+        env:
+          EXPECTED_ROBOT: ${{ env.ROBOT }}
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          IMAGE_REF: ${{ steps.choose-image.outputs.image-ref }}
+          WHEEL_NAME: ${{ steps.image.outputs.wheel-name }}
+          WHEEL_SHA256: ${{ steps.image.outputs.wheel-sha256 }}
+          VERIFIER_VERSION: ${{ steps.descriptor.outputs.verifier-version }}
+          RESULTS_ARTIFACT_ID: ${{ steps.results.outputs.artifact-id }}
+          REPORT_ARTIFACT: mujoco-origin-report-${{ github.run_id }}-${{ github.run_attempt }}
+          REPORT_DIR: ${{ runner.temp }}/pr-preview-reports
+          HALLWAY_OUTCOME: ${{ steps.verify-hallway.outcome }}
+          HALLWAY_RUN_ID: ${{ steps.verify-hallway.outputs.run_id }}
+          DOORWAY_OUTCOME: ${{ steps.verify-doorway.outcome }}
+          DOORWAY_RUN_ID: ${{ steps.verify-doorway.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          EXPECTED_RUNS="$(python3 - <<'PY'
+          import json, os
+          print(json.dumps([
+              {
+                  "label": "walk-hallway",
+                  "outcome": os.environ["HALLWAY_OUTCOME"],
+                  "run_id": os.environ["HALLWAY_RUN_ID"],
+              },
+              {
+                  "label": "walk-hallway-doorway-90cm",
+                  "outcome": os.environ["DOORWAY_OUTCOME"],
+                  "run_id": os.environ["DOORWAY_RUN_ID"],
+              },
+          ]))
+          PY
+          )"
+          export EXPECTED_RUNS
+          python3 tools/verify_scenario_report.py
+
+      - name: Upload PR preview reports overlay
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pr-preview-reports
+          path: ${{ runner.temp }}/pr-preview-reports
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

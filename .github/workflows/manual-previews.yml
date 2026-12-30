@@ -3,7 +3,9 @@ name: Publish manual PR previews
 
 on:
   workflow_run:
-    workflows: [Repository manual]
+    workflows:
+      - Repository manual
+      - MuJoCo scenario verification
     types: [completed]
 
 permissions:
@@ -15,7 +17,12 @@ jobs:
     if: >-
       github.repository == 'Living-Proof-Labs/livingproof-sim-mujoco' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.event == 'pull_request'
+      ((github.event.workflow_run.path == '.github/workflows/manual.yml' &&
+        github.event.workflow_run.event == 'pull_request') ||
+       (github.event.workflow_run.path == '.github/workflows/scenarios.yml' &&
+        (github.event.workflow_run.event == 'pull_request' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     concurrency:
@@ -41,6 +48,11 @@ jobs:
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@05bf8df31bf9a999aa0a72944fe9f7c33650cf68 # v2.9.8
         with:
           preview-workflow: manual.yml
+          overlay-workflow: scenarios.yml
+          overlay-artifact: pr-preview-reports
+          overlay-subdir: reports
+          overlay-default-branch: 'true'
+          overlay-missing-message: Scenario verification reports are not published for this revision yet. Run the manual scenarios.yml workflow to populate them.
           release-workflow: verify.yml
           release-tag: ${{ steps.release.outputs.tag }}
           release-commit: ${{ steps.release.outputs.commit }}
