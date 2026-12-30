@@ -132,5 +132,8 @@ files with finite `base_pose` samples, and non-empty WebM replays.
 
 Pull-request runs upload `pr-preview-reports`, which `manual-previews.yml`
 publishes under `pr/<number>/reports/` beside the pull-request manual preview.
-Manual `workflow_dispatch` runs on `main` populate `reports/` on the published
-GitHub Pages site, and release deployments in `verify.yml` preserve that overlay.
+Automatic pull-request runs trigger only when the `paths:` filter in
+`scenarios.yml` matches; other pull requests show the placeholder message until
+`scenarios.yml` is dispatched manually. Manual `workflow_dispatch` runs on
+`main` populate `reports/` on the published GitHub Pages site, and release
+deployments in `verify.yml` preserve that overlay.

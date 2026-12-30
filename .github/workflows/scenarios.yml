@@ -75,8 +75,8 @@ jobs:
           requested="${requested#"${requested%%[![:space:]]*}"}"
           requested="${requested%"${requested##*[![:space:]]}"}"
           ref="${requested:-$DEFAULT_IMAGE_REF}"
-          if [[ ! "$ref" =~ ^ghcr\.io/[a-z0-9._/-]+:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::image-ref must be a digest-pinned ghcr.io/<repo>:<x.y.z>@sha256:<64-hex> reference." >&2
+          if [[ ! "$ref" =~ ^ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::image-ref must be a digest-pinned ghcr.io/living-proof-labs/livingproof:<x.y.z>@sha256:<64-hex> reference." >&2
             exit 1
           fi
           echo "image-ref=$ref" >> "$GITHUB_OUTPUT"
@@ -153,7 +153,6 @@ jobs:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
           output: ${{ runner.temp }}/pr-preview-reports
           artifact-name: mujoco-origin-report-${{ github.run_id }}-${{ github.run_attempt }}
-          retention-days: 14
 
       - name: Verify report artifacts, video replays, and evaluator set
         shell: bash
