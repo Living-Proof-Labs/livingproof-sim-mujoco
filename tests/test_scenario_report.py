@@ -417,19 +417,46 @@ def test_scenarios_workflow_and_pages_overlay_wiring():
     assert "github.event.workflow_run.head_sha == steps.release.outputs.commit" in download["if"]
     assert download["with"]["name"] == "pr-preview-reports"
     assert download["with"]["run-id"] == "${{ github.event.workflow_run.id }}"
+    previous_site = "https://docs.livingprooflabs.com/livingproof-sim-mujoco/"
     publish_versioned = next(
-        s for s in preview_steps if s.get("name") == "Publish initial versioned release reports"
+        s for s in preview_steps if s.get("name") == "Publish versioned release reports"
+    )
+    preserve_preview = next(
+        s for s in preview_steps if s.get("name") == "Preserve published versioned reports"
     )
     assert publish_versioned["if"] == "steps.download-report.outcome == 'success'"
     assert publish_versioned["with"]["viewer-dir"] == "${{ runner.temp }}/mujoco-release-viewer"
     assert publish_versioned["with"]["report-version"] == "${{ steps.release.outputs.version }}"
-    assert publish_versioned["with"]["output"] == (
-        "${{ github.workspace }}/artifacts/manual/html/reports"
+    assert preserve_preview["if"] == (
+        "steps.release.outputs.has-release == 'true' && steps.download-report.outcome != 'success'"
     )
-    assert publish_versioned["with"]["upload-artifact"] == "false"
-    assert publish_versioned["with"]["reporter-version"] == "5.23.0"
-    assert publish_versioned["with"]["results-version"] == "4.11.3"
-    assert "previous-site" not in publish_versioned["with"]
+    assert preserve_preview["with"]["preserve-previous"] == "true"
+    for step in (publish_versioned, preserve_preview):
+        assert step["uses"] == publish_versioned["uses"]
+        assert step["with"]["previous-site"] == previous_site
+        assert step["with"]["output"] == ("${{ github.workspace }}/artifacts/manual/html/reports")
+        assert step["with"]["upload-artifact"] == "false"
+        assert step["with"]["reporter-version"] == "5.23.0"
+        assert step["with"]["results-version"] == "4.11.3"
     assemble = next(s for s in preview_steps if s.get("id") == "assemble")
     assert preview_steps.index(download) < preview_steps.index(publish_versioned)
     assert preview_steps.index(publish_versioned) < preview_steps.index(assemble)
+    assert preview_steps.index(preserve_preview) < preview_steps.index(assemble)
+
+    verify_wf = yaml.safe_load((ROOT / ".github/workflows/verify.yml").read_text(encoding="utf-8"))
+    verify_deploy_steps = verify_wf["jobs"]["deploy-docs"]["steps"]
+    preserve_release = next(
+        s for s in verify_deploy_steps if s.get("name") == "Preserve published versioned reports"
+    )
+    assert preserve_release["if"] == "steps.fresh.outputs.deploy == 'true'"
+    assert preserve_release["uses"] == publish_versioned["uses"]
+    assert preserve_release["with"]["preserve-previous"] == "true"
+    assert preserve_release["with"]["previous-site"] == previous_site
+    assert preserve_release["with"]["output"] == "${{ runner.temp }}/release-manual/reports"
+    assert preserve_release["with"]["upload-artifact"] == "false"
+    assert preserve_release["with"]["reporter-version"] == "5.23.0"
+    assert preserve_release["with"]["results-version"] == "4.11.3"
+    verify_assemble = next(
+        s for s in verify_deploy_steps if "publish-pr-previews@" in str(s.get("uses", ""))
+    )
+    assert verify_deploy_steps.index(preserve_release) < verify_deploy_steps.index(verify_assemble)

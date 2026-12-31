@@ -137,6 +137,19 @@ preview. Automatic pull-request runs trigger only when the `paths:` filter in
 `scenarios.yml` is dispatched manually. Manual `workflow_dispatch` runs on
 `main` populate the rolling `docs/reports/` overlay on the published GitHub
 Pages site, and release deployments in `verify.yml` preserve that overlay.
-Dispatches whose `head_sha` matches the latest published release commit seed
-versioned release reports under `reports/<version>/` (default 10 unprotected
-versions and 950 MB site size guard).
+Dispatches whose `head_sha` matches the latest published release commit publish
+versioned release reports at
+[Reports by version](https://docs.livingprooflabs.com/livingproof-sim-mujoco/reports/),
+with stable per-version links (while retained) at
+`/livingproof-sim-mujoco/reports/<version>/index.html#run=<uuid>` (default 10
+unprotected versions and 950 MB site size guard). Ordinary release deployments,
+pull request previews, and dispatches on non-release commits preserve the
+published versioned reports directory without mislabeling older runs as tested
+against newer releases.
+
+The initial bootstrap seed for `v9.7.1` succeeded in
+[scenarios run 52983157673](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/actions/runs/52983157673)
+and
+[manual preview run 52983627468](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/actions/runs/52983627468)
+before `preserve-previous` was enabled; later pre-carry-forward preview
+deploys overwrite it until this change releases.
