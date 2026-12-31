@@ -403,12 +403,33 @@ def test_scenarios_workflow_and_pages_overlay_wiring():
         publish = next(s for s in deploy_steps if "publish-pr-previews@" in str(s.get("uses", "")))
         assert publish["with"]["overlay-workflow"] == "scenarios.yml"
         assert publish["with"]["overlay-artifact"] == "pr-preview-reports"
-        assert publish["with"]["overlay-subdir"] == "reports"
+        assert publish["with"]["overlay-subdir"] == "docs/reports"
         assert publish["with"]["overlay-default-branch"] == "true"
 
     previews_wf = yaml.safe_load((ROOT / ".github/workflows/manual-previews.yml").read_text())
     preview_triggers = previews_wf[True] if True in previews_wf else previews_wf["on"]
     assert "MuJoCo scenario verification" in preview_triggers["workflow_run"]["workflows"]
-    for step in previews_wf["jobs"]["deploy-docs"]["steps"]:
+    preview_steps = previews_wf["jobs"]["deploy-docs"]["steps"]
+    for step in preview_steps:
         if "uses" in step:
             assert FULL_SHA_USES_RE.fullmatch(step["uses"]), f"unpinned action: {step['uses']}"
+    download = next(s for s in preview_steps if s.get("id") == "download-report")
+    assert "github.event.workflow_run.head_sha == steps.release.outputs.commit" in download["if"]
+    assert download["with"]["name"] == "pr-preview-reports"
+    assert download["with"]["run-id"] == "${{ github.event.workflow_run.id }}"
+    publish_versioned = next(
+        s for s in preview_steps if s.get("name") == "Publish initial versioned release reports"
+    )
+    assert publish_versioned["if"] == "steps.download-report.outcome == 'success'"
+    assert publish_versioned["with"]["viewer-dir"] == "${{ runner.temp }}/mujoco-release-viewer"
+    assert publish_versioned["with"]["report-version"] == "${{ steps.release.outputs.version }}"
+    assert publish_versioned["with"]["output"] == (
+        "${{ github.workspace }}/artifacts/manual/html/reports"
+    )
+    assert publish_versioned["with"]["upload-artifact"] == "false"
+    assert publish_versioned["with"]["reporter-version"] == "5.23.0"
+    assert publish_versioned["with"]["results-version"] == "4.11.3"
+    assert "previous-site" not in publish_versioned["with"]
+    assemble = next(s for s in preview_steps if s.get("id") == "assemble")
+    assert preview_steps.index(download) < preview_steps.index(publish_versioned)
+    assert preview_steps.index(publish_versioned) < preview_steps.index(assemble)
