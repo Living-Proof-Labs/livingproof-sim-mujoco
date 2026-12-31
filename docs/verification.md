@@ -147,7 +147,9 @@ pull request previews, and dispatches on non-release commits preserve the
 published versioned reports directory without mislabeling older runs as tested
 against newer releases.
 
-First versioned release report:
-[v9.7.1](https://docs.livingprooflabs.com/livingproof-sim-mujoco/reports/9.7.1/index.html)
-(published by [scenarios run 52983157673](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/actions/runs/52983157673)
-and [manual preview run 52983627468](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/actions/runs/52983627468)).
+The initial bootstrap seed for `v9.7.1` succeeded in
+[scenarios run 52983157673](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/actions/runs/52983157673)
+and
+[manual preview run 52983627468](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/actions/runs/52983627468)
+before `preserve-previous` was enabled; later pre-carry-forward preview
+deploys overwrite it until this change releases.
