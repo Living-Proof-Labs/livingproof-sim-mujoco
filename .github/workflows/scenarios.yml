@@ -83,14 +83,14 @@ jobs:
 
       - name: Pull the selected livingproof image
         id: base-image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3f0c79773a04ed235a42c9d6c4a6885099ace003 # v17.9.37
         with:
           step: load-image
           image-ref: ${{ steps.choose-image.outputs.image-ref }}
 
       - name: Overlay the candidate MuJoCo wheel onto the image
         id: image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3f0c79773a04ed235a42c9d6c4a6885099ace003 # v17.9.37
         with:
           step: prepare-image
           base-image: ${{ steps.base-image.outputs.image }}
@@ -100,14 +100,14 @@ jobs:
             /opt/livingproof/bin/pip check
 
       - name: Put the overlaid image command first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3f0c79773a04ed235a42c9d6c4a6885099ace003 # v17.9.37
         with:
           step: setup-shim
           image: ${{ steps.image.outputs.image }}
 
       - name: Require mujoco simulator in the overlaid image
         id: descriptor
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3f0c79773a04ed235a42c9d6c4a6885099ace003 # v17.9.37
         with:
           step: check-image
           image: ${{ steps.image.outputs.image }}
@@ -140,7 +140,7 @@ jobs:
 
       - name: Stage and upload origin results
         id: results
-        uses: Living-Proof-Labs/livingproof-results-github-actions@dbc24b6116dd6cd2691878e3076e75106e339524 # v4.8.16
+        uses: Living-Proof-Labs/livingproof-results-github-actions@8847914f6ba32ce1e340a6187f60ab929d4e2bc2 # v4.8.17
         with:
           source: ${{ runner.temp }}/mujoco-results
           artifact-name: mujoco-origin-results-${{ github.run_id }}-${{ github.run_attempt }}
@@ -148,7 +148,7 @@ jobs:
 
       - name: Assemble origin MuJoCo scenario report
         id: report
-        uses: Living-Proof-Labs/report-action@ada72b381a1933eac04a137e4b9a16392692a2c1 # v1.11.2
+        uses: Living-Proof-Labs/report-action@8bd5b5bf79a805428958d18b1650336489341a07 # v1.13.0
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
           output: ${{ runner.temp }}/pr-preview-reports
