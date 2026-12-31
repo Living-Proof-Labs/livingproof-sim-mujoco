@@ -60,6 +60,36 @@ jobs:
           version: ${{ steps.release.outputs.version }}
           release-tag: ${{ steps.release.outputs.tag }}
           source-commit: ${{ steps.release.outputs.commit }}
+      - name: Download verified release scenario report
+        id: download-report
+        if: >-
+          steps.release.outputs.has-release == 'true' &&
+          github.event.workflow_run.path == '.github/workflows/scenarios.yml' &&
+          github.event.workflow_run.event == 'workflow_dispatch' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_sha == steps.release.outputs.commit
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pr-preview-reports
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/mujoco-release-viewer
+      # One-time bootstrap cutover from legacy unversioned /reports/index.json (report-action#76):
+      # omit previous-site so the first release-commit dispatch seeds the v2 versioned catalog;
+      # the follow-up PR enables previous-site carry-forward and preserve-previous fallback.
+      - name: Publish initial versioned release reports
+        if: steps.download-report.outcome == 'success'
+        uses: Living-Proof-Labs/report-action@8bd5b5bf79a805428958d18b1650336489341a07 # v1.13.0
+        with:
+          viewer-dir: ${{ runner.temp }}/mujoco-release-viewer
+          report-version: ${{ steps.release.outputs.version }}
+          output: ${{ github.workspace }}/artifacts/manual/html/reports
+          upload-artifact: 'false'
+          image: ghcr.io/living-proof-labs/livingproof:17.9.36@sha256:4f11954dba220fd7c687505776359d7bf507995265c1e865d1965ee2182c21a8
+          reporter-version: '5.23.0'
+          results-version: '4.11.3'
       - name: Assemble the released manual and open PR previews
         id: assemble
         if: steps.release.outputs.has-release == 'true'
@@ -69,7 +99,7 @@ jobs:
           preview-workflow: manual.yml
           overlay-workflow: scenarios.yml
           overlay-artifact: pr-preview-reports
-          overlay-subdir: reports
+          overlay-subdir: docs/reports
           overlay-default-branch: 'true'
           overlay-missing-message: Scenario verification reports are not published for this revision yet. Run the manual scenarios.yml workflow to populate them.
           output-dir: ${{ runner.temp }}/combined-site

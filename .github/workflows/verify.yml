@@ -346,7 +346,7 @@ jobs:
           preview-workflow: manual.yml
           overlay-workflow: scenarios.yml
           overlay-artifact: pr-preview-reports
-          overlay-subdir: reports
+          overlay-subdir: docs/reports
           overlay-default-branch: 'true'
           overlay-missing-message: Scenario verification reports are not published for this revision yet. Run the manual scenarios.yml workflow to populate them.
           output-dir: ${{ runner.temp }}/combined-site
