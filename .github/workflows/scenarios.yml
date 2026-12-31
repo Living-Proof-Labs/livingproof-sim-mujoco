@@ -83,14 +83,14 @@ jobs:
 
       - name: Pull the selected livingproof image
         id: base-image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@2eb39991b7e48c32b902124ec6b1a713b8331c68 # v17.9.29
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
         with:
           step: load-image
           image-ref: ${{ steps.choose-image.outputs.image-ref }}
 
       - name: Overlay the candidate MuJoCo wheel onto the image
         id: image
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@2eb39991b7e48c32b902124ec6b1a713b8331c68 # v17.9.29
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
         with:
           step: prepare-image
           base-image: ${{ steps.base-image.outputs.image }}
@@ -100,14 +100,14 @@ jobs:
             /opt/livingproof/bin/pip check
 
       - name: Put the overlaid image command first on PATH
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@2eb39991b7e48c32b902124ec6b1a713b8331c68 # v17.9.29
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
         with:
           step: setup-shim
           image: ${{ steps.image.outputs.image }}
 
       - name: Require mujoco simulator in the overlaid image
         id: descriptor
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@2eb39991b7e48c32b902124ec6b1a713b8331c68 # v17.9.29
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
         with:
           step: check-image
           image: ${{ steps.image.outputs.image }}
@@ -148,7 +148,7 @@ jobs:
 
       - name: Assemble origin MuJoCo scenario report
         id: report
-        uses: Living-Proof-Labs/report-action@150649654bdec0b579efdca369d587ecbe1abfe6 # v1.10.20
+        uses: Living-Proof-Labs/report-action@6d6fa9e91196ab461478bd907c1e0307e38fc2c3 # v1.11.1
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
           output: ${{ runner.temp }}/pr-preview-reports
