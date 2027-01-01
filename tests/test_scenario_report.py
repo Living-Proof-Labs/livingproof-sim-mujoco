@@ -431,13 +431,17 @@ def test_scenarios_workflow_and_pages_overlay_wiring():
         "steps.release.outputs.has-release == 'true' && steps.download-report.outcome != 'success'"
     )
     assert preserve_preview["with"]["preserve-previous"] == "true"
+    image_pattern = (
+        r"\Aghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}\Z"
+    )
     for step in (publish_versioned, preserve_preview):
         assert step["uses"] == publish_versioned["uses"]
         assert step["with"]["previous-site"] == previous_site
         assert step["with"]["output"] == ("${{ github.workspace }}/artifacts/manual/html/reports")
         assert step["with"]["upload-artifact"] == "false"
-        assert step["with"]["reporter-version"] == "5.23.0"
-        assert step["with"]["results-version"] == "4.11.3"
+        assert re.fullmatch(image_pattern, step["with"]["image"]) is not None
+        assert "reporter-version" not in step["with"]
+        assert "results-version" not in step["with"]
     assemble = next(s for s in preview_steps if s.get("id") == "assemble")
     assert preview_steps.index(download) < preview_steps.index(publish_versioned)
     assert preview_steps.index(publish_versioned) < preview_steps.index(assemble)
@@ -454,9 +458,65 @@ def test_scenarios_workflow_and_pages_overlay_wiring():
     assert preserve_release["with"]["previous-site"] == previous_site
     assert preserve_release["with"]["output"] == "${{ runner.temp }}/release-manual/reports"
     assert preserve_release["with"]["upload-artifact"] == "false"
-    assert preserve_release["with"]["reporter-version"] == "5.23.0"
-    assert preserve_release["with"]["results-version"] == "4.11.3"
+    assert re.fullmatch(image_pattern, preserve_release["with"]["image"]) is not None
+    assert "reporter-version" not in preserve_release["with"]
+    assert "results-version" not in preserve_release["with"]
     verify_assemble = next(
         s for s in verify_deploy_steps if "publish-pr-previews@" in str(s.get("uses", ""))
     )
     assert verify_deploy_steps.index(preserve_release) < verify_deploy_steps.index(verify_assemble)
+
+
+def test_renovate_tracks_versioned_report_images() -> None:
+    """Renovate must extract report-action image pins and exclude -development tags."""
+    renovate = json.loads((ROOT / "renovate.json").read_text(encoding="utf-8"))
+    targets = {
+        ".github/workflows/verify.yml": 1,
+        ".github/workflows/manual-previews.yml": 2,
+    }
+    for rel_path, expected_count in targets.items():
+        text = (ROOT / rel_path).read_text(encoding="utf-8")
+        assert "reporter-version:" not in text
+        assert "results-version:" not in text
+        workflow = yaml.safe_load(text)
+        expected_refs = [
+            step["with"]["image"]
+            for job in workflow["jobs"].values()
+            for step in job.get("steps", [])
+            if str(step.get("uses", "")).startswith("Living-Proof-Labs/report-action@")
+        ]
+        assert len(expected_refs) == expected_count
+        matched = []
+        for manager in renovate.get("customManagers", []):
+            file_patterns = [
+                re.compile(p.strip("/")) for p in manager.get("managerFilePatterns", [])
+            ]
+            if not any(p.fullmatch(rel_path) for p in file_patterns):
+                continue
+            for pattern in manager.get("matchStrings", []):
+                py_pattern = pattern.replace("(?<", "(?P<")
+                for m in re.finditer(py_pattern, text):
+                    matched.append((manager, m.groupdict()))
+        assert len(matched) == expected_count
+        for (manager, groups), ref in zip(matched, expected_refs, strict=True):
+            assert manager["depNameTemplate"] == "ghcr.io/living-proof-labs/livingproof"
+            assert manager["datasourceTemplate"] == "docker"
+            assert manager["versioningTemplate"] == "docker"
+            expected_version, expected_digest = ref.split(":", 1)[1].split("@", 1)
+            assert groups["currentValue"] == expected_version
+            assert groups["currentDigest"] == expected_digest
+            dev_text = text.replace(f"{expected_version}@", f"{expected_version}-development@")
+            py_pattern = manager["matchStrings"][0].replace("(?<", "(?P<")
+            assert not re.search(py_pattern, dev_text)
+
+    allowed_rules = [
+        rule
+        for rule in renovate.get("packageRules", [])
+        if rule.get("matchManagers") == ["custom.regex"]
+        and rule.get("matchDatasources") == ["docker"]
+        and rule.get("matchPackageNames") == ["ghcr.io/living-proof-labs/livingproof"]
+    ]
+    assert len(allowed_rules) == 1
+    allowed = re.compile(allowed_rules[0]["allowedVersions"].strip("/"))
+    assert allowed.fullmatch("17.9.38")
+    assert not allowed.fullmatch("17.9.38-development")
