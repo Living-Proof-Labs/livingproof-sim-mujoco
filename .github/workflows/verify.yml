@@ -252,7 +252,7 @@ jobs:
           python3 artifacts/guard/tools/released_manual.py
           rm -rf artifacts/guard
       - id: build-manual
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@744840f6f407f1666e46e2f3476e222ba2457ef7 # v2.14.8
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@ab3545e0541d8e55d4bee8d22c42eceeb5375975 # v2.14.9
         with:
           mode: release
           version: ${{ env.VERSION }}
@@ -340,16 +340,16 @@ jobs:
           test -f "$RUNNER_TEMP/release-manual/index.html"
       - name: Preserve published versioned reports
         if: steps.fresh.outputs.deploy == 'true'
-        uses: Living-Proof-Labs/report-action@cbcce6008aefadd93dd467b5d13ced9c967aaf75 # v1.14.0
+        uses: Living-Proof-Labs/report-action@bee93e61ff1f8eb0a525e8a2f519211911741d9e # v1.14.4
         with:
           preserve-previous: 'true'
           previous-site: https://docs.livingprooflabs.com/livingproof-sim-mujoco/
           output: ${{ runner.temp }}/release-manual/reports
           upload-artifact: 'false'
-          image: ghcr.io/living-proof-labs/livingproof:17.9.39@sha256:b121121f1bec7bff111e8ca6fe28f76e4da9f4f77b2090c8d7a12212b8200de3
+          image: ghcr.io/living-proof-labs/livingproof:18.0.3@sha256:4174ae4d52b06fba438f2a8becb9c81cf33b7106bd7e5bafae0c4f2b2f07394c
       - name: Assemble the release manual with open PR previews
         if: steps.fresh.outputs.deploy == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@744840f6f407f1666e46e2f3476e222ba2457ef7 # v2.14.8
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@ab3545e0541d8e55d4bee8d22c42eceeb5375975 # v2.14.9
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: manual.yml
@@ -360,7 +360,7 @@ jobs:
           overlay-missing-message: Scenario verification reports are not published for this revision yet. Run the manual scenarios.yml workflow to populate them.
           output-dir: ${{ runner.temp }}/combined-site
           artifact-name: github-pages-previews-${{ github.run_attempt }}
-      - uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@744840f6f407f1666e46e2f3476e222ba2457ef7 # v2.14.8
+      - uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@ab3545e0541d8e55d4bee8d22c42eceeb5375975 # v2.14.9
         id: deployment
         if: steps.fresh.outputs.deploy == 'true'
         with:
@@ -386,7 +386,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-boundary.outputs.release-needed == 'true'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.38
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@v1.5.40
     with:
       draft-release: true
   assemble:
@@ -428,7 +428,7 @@ jobs:
           DEBIAN_OUTCOME: ${{ steps.debian.outcome }}
         run: python3 tools/release_assets.py
       - name: Attach tested assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.71
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.73
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -457,7 +457,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@3e95de7fbab6f23e5659438278026e3ec9c70978 # v1.4.16
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@1e6a9970905b63181d77cebcd00c70d3bc52f297 # v1.4.17
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
