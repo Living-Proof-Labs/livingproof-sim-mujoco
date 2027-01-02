@@ -43,9 +43,9 @@ SUPPORTED_FORMAT = "livingproof-world/0.1"
 FORMAT_04 = "livingproof-world/0.4"
 # Format 0.2 ("Any layout") has the same keys as 0.1; every wall is still an
 # axis-aligned box, so the same MJCF mapping applies.
-# A world with `boundaries` (livingproof-worlds 0.5 contract) declares the region a runner
+# A world with `boundaries` (livingproof-worlds 0.5/0.6 contracts) declares the region a runner
 # ends a trial at. The simulator never ends a trial, so `boundaries` is checked for shape and
-# builds nothing: the walls and floor edges it names are the geometry built from `geometry`.
+# builds nothing: the walls, floor edges, and finish lines it names are the geometry built from `geometry`.
 # Format 0.3 keeps those keys and adds a `traversals` list of
 # {name, from, start, route, finish} naming existing places. Geometry and
 # places still map the same way, so the named start, route and finish places
