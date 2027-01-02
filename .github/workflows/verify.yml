@@ -252,7 +252,7 @@ jobs:
           python3 artifacts/guard/tools/released_manual.py
           rm -rf artifacts/guard
       - id: build-manual
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@ab3545e0541d8e55d4bee8d22c42eceeb5375975 # v2.14.9
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@73f28fce7e2a25136e23e77d37195fd2be701d61 # v2.14.10
         with:
           mode: release
           version: ${{ env.VERSION }}
@@ -349,7 +349,7 @@ jobs:
           image: ghcr.io/living-proof-labs/livingproof:18.0.3@sha256:4174ae4d52b06fba438f2a8becb9c81cf33b7106bd7e5bafae0c4f2b2f07394c
       - name: Assemble the release manual with open PR previews
         if: steps.fresh.outputs.deploy == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@ab3545e0541d8e55d4bee8d22c42eceeb5375975 # v2.14.9
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@73f28fce7e2a25136e23e77d37195fd2be701d61 # v2.14.10
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: manual.yml
@@ -360,7 +360,7 @@ jobs:
           overlay-missing-message: Scenario verification reports are not published for this revision yet. Run the manual scenarios.yml workflow to populate them.
           output-dir: ${{ runner.temp }}/combined-site
           artifact-name: github-pages-previews-${{ github.run_attempt }}
-      - uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@ab3545e0541d8e55d4bee8d22c42eceeb5375975 # v2.14.9
+      - uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@73f28fce7e2a25136e23e77d37195fd2be701d61 # v2.14.10
         id: deployment
         if: steps.fresh.outputs.deploy == 'true'
         with:
@@ -457,7 +457,7 @@ jobs:
       group: queue-pypi-${{ needs.release.outputs.git-tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@1e6a9970905b63181d77cebcd00c70d3bc52f297 # v1.4.17
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@d1e5207906f2a09c5980dac8ca3ca0688bd64eed # v1.4.18
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           source-sha: ${{ github.sha }}
