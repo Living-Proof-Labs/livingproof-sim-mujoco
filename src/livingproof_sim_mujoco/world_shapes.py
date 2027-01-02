@@ -110,7 +110,7 @@ def require_place_item(item: Any, label: str) -> dict:
     return obj
 
 
-BOUNDARY_KINDS = ("wall", "floor-edge")
+BOUNDARY_KINDS = ("wall", "floor-edge", "finish-line")
 
 
 def require_boundaries(value: Any, label: str = "boundaries") -> dict:

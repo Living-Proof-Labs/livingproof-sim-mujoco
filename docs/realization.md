@@ -84,7 +84,7 @@ the robot through a wall. Colour is visual only and never changes collisions.
 
 A world may declare `boundaries` (hallway-open 0.2.0, hallway-corner 0.3.0): the closed region a
 runner ends a trial at, as floor-plane `vertices` and one named `edges` entry per vertex, each a
-`wall` or `floor-edge`. The simulator never ends a trial, so `boundaries` builds nothing; the walls
+`wall`, `floor-edge` or `finish-line`. The simulator never ends a trial, so `boundaries` builds nothing; the walls
 and open floor ends it names are the geometry built from `geometry`. A malformed `boundaries` is
 UNSUPPORTED.
 
