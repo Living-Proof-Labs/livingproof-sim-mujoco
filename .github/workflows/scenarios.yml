@@ -140,7 +140,7 @@ jobs:
 
       - name: Stage and upload origin results
         id: results
-        uses: Living-Proof-Labs/livingproof-results-github-actions@e38b051336e287a4d6dd93a8bb432c41f1ca0e07 # v4.10.5
+        uses: Living-Proof-Labs/livingproof-results-github-actions@e32af24c69b969b5b89453740d3d103a4b0c39fd # v4.10.7
         with:
           source: ${{ runner.temp }}/mujoco-results
           artifact-name: mujoco-origin-results-${{ github.run_id }}-${{ github.run_attempt }}
