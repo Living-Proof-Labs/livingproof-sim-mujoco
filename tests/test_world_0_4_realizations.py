@@ -144,7 +144,7 @@ def test_the_generic_0_4_realization_still_refuses_a_spec_the_caller_did_not_nam
 
 @pytest.mark.parametrize(
     "name, version",
-    [("hallway-open/0.2.0/world.json", "0.9.0"), ("hallway-corner/0.3.0/world.json", "0.4.0")],
+    [("hallway-open/0.2.0/world.json", "0.99.0"), ("hallway-corner/0.3.0/world.json", "0.99.0")],
 )
 def test_legacy_formats_without_a_shipped_realization_stay_unsupported(name, version):
     world, digest = spec(name)

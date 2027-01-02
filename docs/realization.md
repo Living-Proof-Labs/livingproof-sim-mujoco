@@ -58,9 +58,9 @@ including Phase A (`hallway-open` 0.3.0-0.8.0) and Phase B (`stairs-straight`,
 without a per-version file. The 0.4 format checks still apply, so an invalid 0.4 spec is
 UNSUPPORTED. A spec in formats 0.1-0.3 with no shipped realization stays UNSUPPORTED.
 
-Realizations today: `hallway-open` 0.1.0 (`livingproof-world/0.1`), `hallway-open` 0.2.0
-(`livingproof-world/0.1`), `hallway-corner` 0.1.0 (`livingproof-world/0.2`), and `hallway-corner`
-0.2.0 and 0.3.0 (`livingproof-world/0.3`).
+Realizations today: `hallway-open` 0.1.0, 0.2.0, and 0.9.0 (`livingproof-world/0.1`),
+`hallway-corner` 0.1.0 (`livingproof-world/0.2`), and `hallway-corner` 0.2.0, 0.3.0, and 0.4.0
+(`livingproof-world/0.3`).
 
 ## What is translated
 
@@ -82,11 +82,12 @@ pinned MuJoCo settings on `livingproof-world/0.4` worlds.
 Floor geoms are opaque and wall geoms translucent (alpha 0.45), so the trial screencast shows
 the robot through a wall. Colour is visual only and never changes collisions.
 
-A world may declare `boundaries` (hallway-open 0.2.0, hallway-corner 0.3.0): the closed region a
-runner ends a trial at, as floor-plane `vertices` and one named `edges` entry per vertex, each a
-`wall` or `floor-edge`. The simulator never ends a trial, so `boundaries` builds nothing; the walls
-and open floor ends it names are the geometry built from `geometry`. A malformed `boundaries` is
-UNSUPPORTED.
+A world may declare `boundaries` (such as hallway-open 0.2.0/0.9.0, hallway-corner 0.3.0/0.4.0,
+and `livingproof-world/0.4` worlds): the closed region a runner ends a trial at, as floor-plane
+`vertices` and one named `edges` entry per vertex, each a `wall`, `floor-edge`, or (in world
+contract 0.6.0) `finish-line`. The simulator never ends a trial, so `boundaries` builds nothing; the
+walls and open floor ends it names are the geometry built from `geometry`. A malformed `boundaries`
+is UNSUPPORTED.
 
 Any declared feature without a mapping (another format, a non-box geometry, an unknown role,
 place type or field, units other than `m`, a malformed or non-finite number, a wrong point

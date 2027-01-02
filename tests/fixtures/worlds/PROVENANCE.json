@@ -37,6 +37,18 @@
       "commit": "c8dc39c0855119acb9571772ed76d940c6829729",
       "path": "worlds/hallway-corner/0.3.0/world.json",
       "sha256": "9f9157a5365d434456f6fc81cfe30f7fe578e29a9e94954a240ba51bfdc5812b"
+    },
+    "hallway-corner/0.4.0/world.json": {
+      "tag": "v2.7.0",
+      "commit": "a47cb7eaee53f25f5de7f97d0eb03ae4e65a2b1e",
+      "path": "worlds/hallway-corner/0.4.0/world.json",
+      "sha256": "fa138c8745209307f6c3fbf0e4661d5c283e23397532feaf1f97a5556e33bc65"
+    },
+    "hallway-open/0.9.0/world.json": {
+      "tag": "v2.7.0",
+      "commit": "a47cb7eaee53f25f5de7f97d0eb03ae4e65a2b1e",
+      "path": "worlds/hallway-open/0.9.0/world.json",
+      "sha256": "36af7849fcd1b51740f11c5b3298e50f31074982340eec0f24d376755edb865a"
     }
   }
 }
